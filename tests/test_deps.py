@@ -1,0 +1,139 @@
+import json
+
+import pytest
+from datetime import datetime, timezone
+
+from agent_gate.config import Config
+from agent_gate.deps import Dep, added_dependencies, check_dependencies, normalize
+from agent_gate.diff import parse
+from agent_gate.registry import PackageInfo, Registry
+from helpers import FakeSource, modified, new_file
+
+NOW = datetime(2026, 11, 27, tzinfo=timezone.utc)
+
+
+def pypi(first: str) -> bytes:
+    return json.dumps({"releases": {"1.0": [{"upload_time_iso_8601": first}], "0.1": []}}).encode()
+
+
+def fake_fetch(table):
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if url in table:
+            item = table[url]
+            if isinstance(item, Exception):
+                raise item
+            return item
+        return 404, b'{"message": "Not Found"}'
+
+    fetch.calls = calls
+    return fetch
+
+
+def deps_of(diff, source=None):
+    return added_dependencies(parse(diff), source)
+
+
+def test_normalize_pep503():
+    assert normalize("Django_REST.framework") == "django-rest-framework"
+
+
+def test_requirements_added_line_parsed():
+    d = modified("requirements.txt", ["requests==2.31"], ["requests==2.32", "fastjsonx>=1.0  # parser", "", "-r base.txt"], start=3)
+    assert deps_of(d) == [Dep("pypi", "fastjsonx", "requirements.txt", 4, "registry")]
+
+
+def test_git_url_dep_unverifiable():
+    d = new_file("requirements/dev.txt", ["git+https://github.com/x/y.git#egg=y", "-e ./local", "pkg @ https://ex.com/pkg.whl"])
+    assert [(x.name, x.kind) for x in deps_of(d)] == [("git+https://github.com/x/y.git#egg=y", "unverifiable"), ("-e ./local", "unverifiable"), ("pkg", "unverifiable")]
+
+
+def test_pyproject_with_source_diffs_sets():
+    base = '[project]\ndependencies = ["requests>=2"]\n'
+    head = '[project]\ndependencies = ["requests>=2", "Py_YamlX>=1"]\n[project.optional-dependencies]\ndev = ["pytest"]\n'
+    d = modified("pyproject.toml", ['dependencies = ["requests>=2"]'], ['dependencies = ["requests>=2", "Py_YamlX>=1"]'], start=2)
+    found = deps_of(d, FakeSource({"pyproject.toml": base}, {"pyproject.toml": head}))
+    assert [(x.ecosystem, x.name, x.line) for x in found] == [("pypi", "py-yamlx", 2), ("pypi", "pytest", 4)]
+
+
+def test_pyproject_without_source_uses_added_lines():
+    d = modified("pyproject.toml", [], ['  "newpkg>=1",'], start=7)
+    assert [x.name for x in deps_of(d)] == ["newpkg"]
+
+
+def test_package_json_scoped_dep_with_source():
+    base = json.dumps({"name": "app", "dependencies": {"react": "^18"}})
+    head = json.dumps({"name": "app", "dependencies": {"react": "^18", "@acme/ui-kitz": "^1.0.0", "local": "file:../local"}})
+    d = modified("package.json", [base], [head])
+    found = deps_of(d, FakeSource({"package.json": base}, {"package.json": head}))
+    assert [(x.ecosystem, x.name, x.kind) for x in found] == [("npm", "@acme/ui-kitz", "registry"), ("npm", "local", "unverifiable")]
+
+
+def test_package_json_without_source_heuristic():
+    d = modified("package.json", ['    "react": "^18"'], ['    "react": "^18",', '    "left-padz": "^1.0.0",', '    "version": "2.0.0",'])
+    assert [x.name for x in deps_of(d)] == ["left-padz"]
+
+
+def run_check(diff, table, source=None, age=14):
+    reg = Registry(cache_path=None, fetch=fake_fetch(table))
+    cfg = Config(min_package_age_days=age)
+    return [(f.rule, f.severity, f.message) for f in check_dependencies(parse(diff), cfg, source, reg, NOW)]
+
+
+def test_missing_package_blocks():
+    found = run_check(new_file("requirements.txt", ["huggingface-cli"]), {})
+    assert found[0][:2] == ("AG006", "block") and "huggingface-cli" in found[0][2]
+
+
+def test_normalized_name_not_flagged():
+    url = "https://pypi.org/pypi/django-rest-framework/json"
+    assert run_check(new_file("requirements.txt", ["Django_REST-framework"]), {url: (200, pypi("2012-01-01T00:00:00Z"))}) == []
+
+
+def test_young_package_warns():
+    url = "https://pypi.org/pypi/fresh-pkg/json"
+    found = run_check(new_file("requirements.txt", ["fresh-pkg"]), {url: (200, pypi("2026-11-25T00:00:00Z"))})
+    assert found[0][:2] == ("AG007", "warn") and "2 day" in found[0][2]
+
+
+def test_network_error_warns_unverified():  # Review Focus 3
+    url = "https://pypi.org/pypi/requests/json"
+    found = run_check(new_file("requirements.txt", ["requests"]), {url: OSError("offline")})
+    assert found == [("AG007", "warn", "UNVERIFIED: could not check requests on pypi (offline)")]
+
+
+def test_registry_5xx_warns_unverified():
+    url = "https://registry.npmjs.org/@acme%2Fx"
+    found = run_check(modified("package.json", [], ['    "@acme/x": "^1.0.0",']), {url: (503, b"")})
+    assert found[0][0] == "AG007" and "UNVERIFIED" in found[0][2]
+
+
+def test_npm_created_date_used():
+    url = "https://registry.npmjs.org/left-padz"
+    body = json.dumps({"time": {"created": "2026-11-20T00:00:00.000Z"}}).encode()
+    found = run_check(modified("package.json", [], ['    "left-padz": "^1.0.0",']), {url: (200, body)})
+    assert found[0][:2] == ("AG007", "warn")
+
+
+def test_git_url_dep_warns_unverifiable():
+    found = run_check(new_file("requirements.txt", ["git+https://github.com/x/y.git"]), {})
+    assert found[0][:2] == ("AG007", "warn") and "non-registry" in found[0][2]
+
+
+def test_cache_hit_no_second_fetch(tmp_path):
+    url = "https://pypi.org/pypi/requests/json"
+    fetch = fake_fetch({url: (200, pypi("2011-01-01T00:00:00Z"))})
+    cache = tmp_path / "cache.json"
+    Registry(cache_path=cache, fetch=fetch).lookup("pypi", "requests")
+    Registry(cache_path=cache, fetch=fetch).lookup("pypi", "requests")
+    assert fetch.calls == [url]
+
+
+@pytest.mark.network
+def test_registry_live_smoke():
+    reg = Registry()
+    assert isinstance(reg.lookup("pypi", "requests"), PackageInfo)
+    assert reg.lookup("pypi", "this-package-should-not-exist-agent-gate-zz9") is None
+    assert isinstance(reg.lookup("npm", "@types/node"), PackageInfo)
