@@ -49,7 +49,7 @@ runs:
         EXECUTION: ${{ inputs.execution }}
         NETWORK: ${{ inputs.network }}
       run: |
-        args=(check --base "$BASE" --format "$FORMAT")
+        args=(check --base "$BASE" --format "$FORMAT" --cache "$RUNNER_TEMP/agent-gate-cache/registry.json")
         [ -n "$AUTHOR" ] && args+=(--author "$AUTHOR")
         [ "$EXECUTION" = "true" ] && args+=(--execution)
         [ "$NETWORK" = "false" ] && args+=(--no-network)

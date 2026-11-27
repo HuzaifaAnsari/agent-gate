@@ -95,3 +95,14 @@ def test_text_format_lists_rule_and_location(repo, capsys):
     assert main(["check", "--repo", str(repo.root), "--base", "main", "--no-network"]) == 1
     out = capsys.readouterr().out
     assert "AG002" in out and "tests/test_calc.py" in out and "BLOCKED" in out
+
+
+def test_registry_cache_never_read_from_checked_out_tree(repo, capsys, monkeypatch):
+    import agent_gate.cli as cli
+
+    seen = {}
+    monkeypatch.chdir(repo.root)  # CI runs from the checkout
+    monkeypatch.setattr(cli, "Registry", lambda path: seen.setdefault("path", path) and None)
+    main(["check", "--repo", str(repo.root), "--base", "main", "--format", "json"])
+    capsys.readouterr()
+    assert repo.root.resolve() not in seen["path"].resolve().parents

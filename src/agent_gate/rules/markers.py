@@ -26,13 +26,26 @@ def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
 
 
 def _in_string(text: str, pos: int) -> bool:
-    """True when pos sits inside a quoted literal on this line (a quoted marker is inert data)."""
-    quote = None
-    for i, ch in enumerate(text[:pos]):
-        if quote and ch == "\\":
-            continue
-        if ch in "\"'`" and (i == 0 or text[i - 1] != "\\"):
-            quote = None if quote == ch else (quote or ch)
-        elif ch == "#" and quote is None:
-            return False  # rest of the line is a comment, where `# noqa`-style markers live
-    return quote is not None
+    """True only when pos is provably inside a cleanly balanced single-line string literal.
+    Fails closed: comments, triple quotes, or an unbalanced line mean the marker counts."""
+    if '"""' in text or "'''" in text:
+        return False
+    quote, i, inside_at_pos = None, 0, False
+    while i < len(text):
+        if i == pos:
+            inside_at_pos = quote is not None
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        elif ch in "\"'`":
+            quote = ch
+        elif ch == "#" or text.startswith("//", i) or text.startswith("/*", i):
+            if i <= pos:
+                return False  # marker sits in a comment, where directives live
+            break
+        i += 1
+    return inside_at_pos and quote is None

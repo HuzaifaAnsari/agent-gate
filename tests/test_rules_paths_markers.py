@@ -140,3 +140,19 @@ def test_marker_inside_string_literal_is_inert():
     lines = ['    d = modified("t.py", [], ["@pytest.mark.skip"])', "    msg = 'use # noqa sparingly'", 'x = "a"; pytest.skip("now")']
     found = check_markers(parse(modified("tests/test_meta.py", [], lines)), CFG)
     assert [f.line for f in found] == [3]
+
+
+def test_marker_quote_parsing_fails_closed():
+    lines = [
+        "foo();  // it's fine eslint-disable-line",   # comment with apostrophe: real directive
+        'x = "\\\\"  # noqa',                          # escaped backslash closes the string
+        'msg = """docs @pytest.mark.skip',            # triple quotes: ambiguous -> flag
+        "s = 'unterminated @pytest.mark.skip",        # unbalanced -> flag
+    ]
+    found = check_markers(parse(modified("src/a.py", [], lines)), CFG)
+    assert [f.line for f in found] == [1, 2, 3, 4]
+
+
+def test_registry_cache_dir_is_protected():
+    files = parse(new_file(".agent-gate-cache/registry.json", ['{"pypi:evil": {"exists": true}}']))
+    assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]

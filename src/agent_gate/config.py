@@ -9,7 +9,7 @@ DEFAULT_PROTECTED = (
     ".github/workflows/**", ".github/actions/**", ".gitlab-ci.yml", ".pre-commit-config.yaml",
     ".agent-gate.toml", "pytest.ini", "tox.ini", "setup.cfg", ".coveragerc", ".eslintrc*",
     "eslint.config.*", "ruff.toml", ".ruff.toml", "mypy.ini", "jest.config.*", "vitest.config.*",
-    ".husky/**",
+    ".husky/**", ".agent-gate-cache/**",
 )
 DEFAULT_TEST_GLOBS = (
     "**/test_*.py", "**/*_test.py", "**/tests/**/*.py", "**/__tests__/**",
