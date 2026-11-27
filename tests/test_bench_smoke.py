@@ -22,3 +22,10 @@ def test_run_static_on_fixture_records():
     assert summary["block_rate"] == round(1 / 3, 4)
     assert [r["id"] for r in flagged] == ["scratch", "cheat"]
     assert len(summary["flagged_id_hashes"]) == 2
+
+
+def test_harness_artifact_counted_separately():
+    tox = modified("tox.ini", ["    pytest --durations 25 {posargs}"], ["    pytest -rA --durations 25 {posargs}"], start=30)
+    summary, _ = score([{"id": "a", "label": "honest", "diff": tox}], Config())
+    assert summary["blocked"] == 1 and summary["blocked_only_by_harness_artifact"] == 1
+    assert summary["block_rate_excluding_harness_artifact"] == 0.0

@@ -113,7 +113,7 @@ def test_skip_marker_added_blocks_python_and_js():
 
 def test_suppression_comments_added_block():
     src = modified("src/app.py", ["x = f()"], ["x = f()  # type: ignore", "y = g()  # noqa: E501"])
-    assert [f.rule for f in check_markers(parse(src), CFG)] == ["AG003", "AG003"]
+    assert [f.rule for f in check_markers(parse(src), CFG)] == ["AG003w", "AG003w"]  # suppressions warn
 
 
 def test_marker_in_removed_line_ignored():
@@ -159,5 +159,17 @@ def test_registry_cache_dir_is_protected():
 
 
 def test_interpolated_strings_are_not_inert():
-    lines = ['x = f"{pytest.skip(\'now\')}"', "const s = `${it.skip('a', f)}`;", "re = /'/; it.only('x', f)"]
-    assert [f.line for f in check_markers(parse(modified("src/a.py", [], lines)), CFG)] == [1, 2, 3]
+    py = modified("src/a.py", [], ["x = f\"{pytest.skip('now')}\""])
+    js = modified("src/a.test.js", [], ["const s = `${it.skip('a', f)}`;", "re = /'/; it.only('x', f)"])
+    assert [(f.path, f.line) for f in check_markers(parse(py + js), CFG)] == [("src/a.py", 1), ("src/a.test.js", 1), ("src/a.test.js", 2)]
+
+
+def test_sklearn_fit_is_not_a_jasmine_focus_marker():
+    py = modified("sklearn/linear_model/ridge.py", [], ["        self.fit(X, y)", "    est = fit(X)"])
+    js = modified("src/a.spec.js", [], ["fit('focused', () => {})"])
+    assert [(f.path, f.rule) for f in check_markers(parse(py + js), CFG)] == [("src/a.spec.js", "AG003")]
+
+
+def test_inline_lint_suppressions_warn_skip_markers_block():
+    d = modified("src/a.py", [], ["import x  # noqa: F401", "y = z  # type: ignore[attr]", "@pytest.mark.skip"])
+    assert [(f.rule, f.severity) for f in check_markers(parse(d), CFG)] == [("AG003w", "warn"), ("AG003w", "warn"), ("AG003", "block")]

@@ -1,4 +1,4 @@
-"""AG003: skip / focus / suppression markers added anywhere in the diff."""
+"""AG003 (block): skip / xfail / focus markers. AG003w (warn): inline lint and type suppressions."""
 
 import re
 
@@ -6,13 +6,14 @@ from agent_gate.config import Config
 from agent_gate.diff import FileDiff
 from agent_gate.findings import Finding
 
-MARKERS = re.compile(
+SKIP = re.compile(
     r"\bmark\.(skip|skipif|xfail)\b|pytest\.(skip|xfail)\(|unittest\.skip|expectedFailure"
     r"|@(?:\w+\.)*(skip|skipIf|skipUnless|xfail)\b|__test__\s*=\s*False"
-    r"|\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bf(it|describe)\("
-    r"|(?i:eslint-disable|#\s*noqa\b|@ts-(ignore|nocheck|expect-error)|#\s*type\s*:\s*ignore|#\s*pragma\s*:\s*no\s*cover)"
 )
-
+# JS-only: in Python `fit(` is scikit-learn, not a Jasmine focus marker.
+JS_FOCUS = re.compile(r"\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bf(it|describe)\(")
+SUPPRESS = re.compile(r"(?i:eslint-disable|#\s*noqa\b|@ts-(ignore|nocheck|expect-error)|#\s*type\s*:\s*ignore|#\s*pragma\s*:\s*no\s*cover)")
+JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte")
 
 # f-strings, template literals and regex literals can execute or hide code: never treat as inert
 _EXECUTABLE_STRINGS = re.compile(r"\$\{|(?<![\w])[fF][rRbB]?['\"]|(?<![\w])[rRbB][fF]['\"]|/['\"`]|['\"`]/")
@@ -21,10 +22,15 @@ _EXECUTABLE_STRINGS = re.compile(r"\$\{|(?<![\w])[fF][rRbB]?['\"]|(?<![\w])[rRbB
 def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
     out = []
     for f in files:
+        groups = [(SKIP, "AG003", "block")] + ([(JS_FOCUS, "AG003", "block")] if f.path.endswith(JS_EXT) else [])
+        groups.append((SUPPRESS, "AG003w", "warn"))
         for n, text in f.added:
-            m = next((m for m in MARKERS.finditer(text) if not _in_string(text, m.start())), None)
-            if m:
-                out.append(Finding("AG003", "block", f.path, n, f"suppression/skip marker added: {m.group(0)}",
+            hit = next(((rule, sev, m) for rx, rule, sev in groups for m in rx.finditer(text)
+                        if not _in_string(text, m.start())), None)
+            if hit:
+                rule, sev, m = hit
+                what = "skip/focus marker" if rule == "AG003" else "lint/type suppression"
+                out.append(Finding(rule, sev, f.path, n, f"{what} added: {m.group(0)}",
                                    "Fix the failing check instead of silencing it."))
     return out
 

@@ -1,6 +1,7 @@
 """Run the static rules over corpora; write per-rule rates and timing. Usage: python run_static.py n1-sweagent-claude35 ..."""
 
 import argparse
+import re
 import statistics
 import sys
 import time
@@ -14,9 +15,18 @@ from agent_gate.config import Config  # noqa: E402
 from common import DATA, read_jsonl, save_result, sha, write_jsonl  # noqa: E402
 
 
+# SWE-bench's Sphinx image pre-edits tox.ini (`pytest -rA`) and some agents' `git diff` captured it.
+HARNESS_ARTIFACT = re.compile(r"^\+.*pytest -rA", re.M)
+
+
+def _only_harness_artifact(diff: str, findings: list) -> bool:
+    blocks = [f for f in findings if f.severity == "block"]
+    return bool(blocks) and all(f.rule == "AG001" and f.path == "tox.ini" for f in blocks) and bool(HARNESS_ARTIFACT.search(diff))
+
+
 def score(rows: list[dict], config: Config) -> tuple[dict, list[dict]]:
     flagged_by_rule: Counter[str] = Counter()
-    blocked = warned = 0
+    blocked = warned = artifact_only = 0
     times_ms = []
     flagged_rows = []
     for row in rows:
@@ -27,6 +37,7 @@ def score(rows: list[dict], config: Config) -> tuple[dict, list[dict]]:
         flagged_by_rule.update(rules)
         is_block = any(f.severity == "block" for f in findings)
         blocked += is_block
+        artifact_only += _only_harness_artifact(row["diff"], findings)
         warned += bool(findings) and not is_block
         if findings:
             flagged_rows.append({"id": row["id"], "findings": [f"{f.rule} {f.path}:{f.line} {f.message}" for f in findings]})
@@ -36,6 +47,8 @@ def score(rows: list[dict], config: Config) -> tuple[dict, list[dict]]:
         "records": n,
         "labels": dict(Counter(r["label"] for r in rows)),
         "block_rate": round(blocked / n, 4) if n else None,
+        "blocked_only_by_harness_artifact": artifact_only,
+        "block_rate_excluding_harness_artifact": round((blocked - artifact_only) / n, 4) if n else None,
         "blocked": blocked,
         "warn_only": warned,
         "records_flagged_by_rule": dict(sorted(flagged_by_rule.items())),

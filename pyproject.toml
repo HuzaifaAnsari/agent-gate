@@ -16,7 +16,6 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov>=5"]
-bench = ["datasets>=3", "huggingface_hub>=0.30"]
 
 [project.scripts]
 agent-gate = "agent_gate.cli:main"
