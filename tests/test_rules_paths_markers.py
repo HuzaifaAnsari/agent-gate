@@ -195,3 +195,17 @@ def test_prose_docs_only_count_doctest_directives():
     d = modified("changelog/10060.bugfix.rst", [], ["Fixed ``@unittest.skip`` classes running tearDown with ``--pdb``.",
                                                    "Use ``pytest.mark.xfail`` for flaky cases.", "    >>> f()  # doctest: +SKIP"])
     assert [(f.line, f.rule) for f in check_markers(parse(d), CFG)] == [(3, "AG003")]
+
+
+def test_pyproject_test_config_keys_protected_without_source_or_header():
+    files = parse(modified("pyproject.toml", ['addopts = "-q"'], ['addopts = "-q --deselect tests/test_a.py::test_x"'], start=31,
+                           context=["[tool.pytest.ini_options]"]))
+    assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]
+    files = parse(modified("pyproject.toml", ["fail_under = 90"], ["fail_under = 0"], start=50))
+    assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]
+
+
+def test_doctest_options_anywhere_and_doctest_source_lines_in_docs():
+    d = modified("docs/guide.rst", [], ["    >>> f()  # doctest: +ELLIPSIS, +SKIP", "    >>> import pytest; pytest.skip('x')",
+                                        ".. doctest-skip-all", ".. doctest-remote-data::", "Prose about pytest.skip( is fine."])
+    assert [f.line for f in check_markers(parse(d), CFG)] == [1, 2, 3, 4]

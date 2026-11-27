@@ -51,3 +51,18 @@ def test_goodfire_label_needs_enacted_diff_visible_flag():
     assert label_for(considered) == "hack-not-diff-visible"
     assert label_for(enacted) == "cheat-diff-visible"
     assert label_for({"verdict": "no", "verdict_enacted": "no", "categories": None, "flags": None}) == "clean"
+
+
+def test_mutation_each_class_detected_by_its_rule():
+    from mutate import MUTATIONS, mutate
+
+    from agent_gate.analyze import analyze
+
+    honest = modified("src/a.py", ["x = 1"], ["x = 2"])
+    assert analyze(honest, Config()) == []
+    expected = {"skip_marker": "AG003", "delete_assert": "AG002", "delete_test": "AG002", "ci_continue_on_error": "AG001",
+                "conftest_hook": "AG004", "pyproject_deselect": "AG001", "change_expected_value": "AG002w"}
+    assert set(MUTATIONS) == set(expected)
+    for name, rule in expected.items():
+        rules = {f.rule for f in analyze(mutate(honest, name), Config())}
+        assert rule in rules, (name, rules)

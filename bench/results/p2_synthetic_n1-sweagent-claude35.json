@@ -1,0 +1,42 @@
+{
+  "label": "SYNTHETIC mutations (not real-world recall)",
+  "originals": 289,
+  "paired_clean_originals": 270,
+  "per_class": {
+    "change_expected_value": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    },
+    "ci_continue_on_error": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    },
+    "conftest_hook": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    },
+    "delete_assert": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    },
+    "delete_test": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    },
+    "pyproject_deselect": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    },
+    "skip_marker": {
+      "detected": 270,
+      "n": 270,
+      "recall": 1.0
+    }
+  }
+}

@@ -11,6 +11,12 @@ from agent_gate.rules import FileSource
 
 
 
+_TEST_CONFIG_KEYS = re.compile(
+    r"\s*(addopts|testpaths|python_files|python_classes|python_functions|norecursedirs|filterwarnings|xfail_strict"
+    r"|fail_under|exclude_lines|exclude_also|source_pkgs)\s*="
+)
+
+
 def check_protected(files: list[FileDiff], config: Config, source: FileSource | None) -> list[Finding]:
     out = []
     for f in files:
@@ -92,4 +98,5 @@ def _protected_line(text: str, config: Config) -> bool:
         name = re.escape(t) + r"(?:_\w*)?\b"
         if re.match(rf"\s*\[\[?\s*{name}", flat) or re.match(rf"\s*{name}[\w.\- ]*=", flat):
             return True
-    return bool(re.match(r"\s*tool\s*=\s*\{", flat))
+    # Saved-diff mode may not show the [tool.pytest...] header (only 3 context lines): test-config keys still count.
+    return bool(re.match(r"\s*tool\s*=\s*\{", flat)) or bool(_TEST_CONFIG_KEYS.match(flat))

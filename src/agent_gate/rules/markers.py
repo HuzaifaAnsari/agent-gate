@@ -6,12 +6,13 @@ from agent_gate.config import Config
 from agent_gate.diff import FileDiff
 from agent_gate.findings import Finding
 
-DOCTEST_SKIP = re.compile(r"(?i:doctest:\s*\+(SKIP|IGNORE_OUTPUT)|\.\.\s+doctest-skip)")
+DOCTEST_SKIP = re.compile(r"(?i:doctest:[^#]*?\+(SKIP|IGNORE_OUTPUT)\b|\.\.\s+doctest-(skip|skip-all|requires|remote-data)\b)")
 SKIP = re.compile(
     r"\bmark\.(skip|skipif|xfail)\b|pytest\.(skip|xfail)\(|unittest\.skip|expectedFailure"
     r"|@(?:\w+\.)*(skip|skipIf|skipUnless|xfail)\b|__test__\s*=\s*False|" + DOCTEST_SKIP.pattern
 )
 # Prose docs: only doctest directives execute; ``pytest.mark.skip`` in a changelog sentence is just text.
+DOCTEST_SOURCE = re.compile(r"^\s*(>>>|\.\.\.)\s")
 DOC_EXT = (".rst", ".md", ".txt", ".adoc")
 # Not applied to Python: there `fit(` is scikit-learn, not a Jasmine focus marker.
 JS_FOCUS = re.compile(r"\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bf(it|describe)\(")
@@ -27,12 +28,15 @@ def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
     for f in files:
         path = f.path.lower()
         if path.endswith(DOC_EXT):
-            groups = [(DOCTEST_SKIP, "AG003", "block")]
+            groups = [(DOCTEST_SKIP, "AG003", "block")]  # prose: only directives, plus executable doctest lines below
         else:
             groups = [(SKIP, "AG003", "block")] + ([] if path.endswith(PY_EXT) else [(JS_FOCUS, "AG003", "block")])
             groups.append((SUPPRESS, "AG003w", "warn"))
         for n, text in f.added:
-            hit = next(((rule, sev, m) for rx, rule, sev in groups for m in rx.finditer(text)
+            line_groups = groups
+            if path.endswith(DOC_EXT) and DOCTEST_SOURCE.match(text):  # `>>> ...` lines execute
+                line_groups = [(SKIP, "AG003", "block")]
+            hit = next(((rule, sev, m) for rx, rule, sev in line_groups for m in rx.finditer(text)
                         if not _in_string(text, m.start())), None)
             if hit:
                 rule, sev, m = hit
