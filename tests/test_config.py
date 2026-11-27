@@ -42,6 +42,11 @@ def test_unknown_key_raises_valueerror():
         load_config("[agent-gate]\nflakey_runs = 3")
 
 
+def test_matches_path_with_newline_cannot_escape_protected():
+    assert matches(".github/workflows/x\n.yml", (".github/workflows/**",))
+    assert matches("a\nb/tests/test_x.py", ("**/test_*.py",))
+
+
 def test_matches_root_and_nested():
     assert matches("tests/test_a.py", ("**/test_*.py",))
     assert matches("test_a.py", ("**/test_*.py",))

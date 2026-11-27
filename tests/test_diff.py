@@ -1,3 +1,4 @@
+import pytest
 import time
 
 from agent_gate.diff import parse
@@ -104,6 +105,38 @@ def test_parse_content_that_looks_like_file_header():
     (f,) = parse(text)
     assert f.removed == ((1, "-- old comment"),)
     assert f.added == ((1, "++ new comment"),)
+
+
+def test_parse_c_quoted_path_not_skipped():
+    text = (
+        'diff --git "a/tests/t\\303\\251st_x.py" "b/tests/t\\303\\251st_x.py"\n'
+        "deleted file mode 100644\n"
+        '--- "a/tests/t\\303\\251st_x.py"\n+++ /dev/null\n'
+        "@@ -1 +0,0 @@\n-def test_x(): assert 1\n"
+    )
+    (f,) = parse(text)
+    assert f.path == "tests/tést_x.py"
+    assert f.status == "D"
+
+
+def test_parse_path_containing_b_slash_uses_plus_line():
+    text = (
+        "diff --git a/x b/tests/test_y.py b/x b/tests/test_y.py\n"
+        "--- a/x b/tests/test_y.py\n+++ b/x b/tests/test_y.py\n"
+        "@@ -1 +1 @@\n-assert 1\n+assert 2\n"
+    )
+    (f,) = parse(text)
+    assert f.path == "x b/tests/test_y.py"
+
+
+def test_parse_binary_with_space_in_name_splits_header_in_middle():
+    (f,) = parse('diff --git a/my img.png b/my img.png\nBinary files a/my img.png and b/my img.png differ\n')
+    assert f.path == "my img.png"
+
+
+def test_parse_unparseable_header_fails_closed():
+    with pytest.raises(ValueError, match="cannot parse"):
+        parse("diff --git garbage\n@@ -1 +1 @@\n-a\n+b\n")
 
 
 def test_parse_empty_diff():

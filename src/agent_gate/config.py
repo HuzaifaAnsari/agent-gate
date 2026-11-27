@@ -78,4 +78,4 @@ def _compile(glob: str) -> re.Pattern[str]:
         else:
             out.append(re.escape(glob[i]))
             i += 1
-    return re.compile("".join(out))
+    return re.compile("".join(out), re.DOTALL)  # DOTALL: a newline in a path must not escape `**`

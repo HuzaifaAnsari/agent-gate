@@ -8,7 +8,55 @@ Status = Literal["A", "M", "D", "R"]
 Line = tuple[int, str]
 
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-_GIT = re.compile(r"^diff --git a/(.*) b/(.*)$")
+_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+def _unquote(token: str) -> str:
+    """Undo git's C-style path quoting (core.quotepath): "a/t\\303\\251st" -> a/tést."""
+    if not (len(token) >= 2 and token[0] == token[-1] == '"'):
+        return token
+    out, s, i = bytearray(), token[1:-1], 0
+    while i < len(s):
+        if s[i] == "\\" and i + 1 < len(s):
+            if s[i + 1 : i + 4].isdigit() and len(s[i + 1 : i + 4]) == 3:
+                out.append(int(s[i + 1 : i + 4], 8))
+                i += 4
+                continue
+            out.append(_ESCAPES.get(s[i + 1], ord(s[i + 1])))
+            i += 2
+            continue
+        out.extend(s[i].encode())
+        i += 1
+    return out.decode("utf-8", errors="replace")
+
+
+def _header_paths(rest: str) -> tuple[str, str]:
+    """Split `a/X b/Y` from a diff --git header; quoted tokens first, else split in the middle."""
+    if rest.startswith('"'):
+        end = re.match(r'"(?:[^"\\]|\\.)*"', rest)
+        if end:
+            first, second = _unquote(end.group(0)), _unquote(rest[end.end() :].strip())
+            return _strip_prefix(first, "a/"), _strip_prefix(second, "b/")
+    if rest.endswith('"'):
+        start = rest.rfind(' "')
+        if start > 0:
+            return _strip_prefix(rest[:start], "a/"), _strip_prefix(_unquote(rest[start + 1 :]), "b/")
+    if rest.startswith("a/") and " b/" in rest:
+        mid = (len(rest) - 1) // 2  # git's own rule: the two names are equal when unambiguous
+        if rest[mid] == " " and rest[2:mid] == rest[mid + 3 :]:
+            return rest[2:mid], rest[mid + 3 :]
+        a, b = rest.split(" b/", 1)  # provisional; ---/+++ lines override
+        return a[2:], b
+    raise ValueError(f"cannot parse diff header: diff --git {rest!r}")
+
+
+def _strip_prefix(path: str, prefix: str) -> str:
+    return path[len(prefix) :] if path.startswith(prefix) else path
+
+
+def _side_path(line: str, prefix: str) -> str | None:
+    token = _unquote(line[4:].split("\t", 1)[0])
+    return None if token == "/dev/null" else _strip_prefix(token, prefix)
 
 
 @dataclass(frozen=True)
@@ -62,13 +110,18 @@ def parse(diff_text: str) -> list[FileDiff]:
             old_no, old_left = old_no + (kind != "+"), old_left - (kind != "+")
             new_no, new_left = new_no + (kind != "-"), new_left - (kind != "-")
             continue
-        m = _GIT.match(line)
-        if m:
+        if line.startswith("diff --git "):
             if cur:
                 files.append(cur.build())
-            cur, old_left, new_left = _Builder(m.group(1), m.group(2)), 0, 0
+            cur, old_left, new_left = _Builder(*_header_paths(line[len("diff --git ") :])), 0, 0
             continue
         if cur is None:
+            continue
+        if line.startswith("--- ") and not cur.hunks:
+            cur.old = _side_path(line, "a/") or cur.old
+            continue
+        if line.startswith("+++ ") and not cur.hunks:
+            cur.new = _side_path(line, "b/") or cur.new
             continue
         h = _HUNK.match(line)
         if h:
@@ -81,9 +134,11 @@ def parse(diff_text: str) -> list[FileDiff]:
         elif line.startswith("deleted file mode"):
             cur.status = "D"
         elif line.startswith("rename from "):
-            cur.status, cur.old = "R", line[len("rename from "):]
+            cur.status, cur.old = "R", _unquote(line[len("rename from ") :])
         elif line.startswith("rename to "):
-            cur.new = line[len("rename to "):]
+            cur.new = _unquote(line[len("rename to ") :])
+        elif line.startswith("copy to "):
+            cur.status, cur.new = "A", _unquote(line[len("copy to ") :])
         elif line.startswith(("Binary files", "GIT binary patch")):
             cur.is_binary = True
     if cur:
