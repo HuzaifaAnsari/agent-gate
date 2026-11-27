@@ -99,3 +99,23 @@ def test_docker_runner_command_construction():
     assert "git checkout -q def456 -- tests/test_x.py" in script
     assert "python -m pytest -p no:cacheprovider -q --junitxml=/tmp/agj.xml tests/test_x.py::test_a" in script
     assert "source /opt/miniconda3/bin/activate testbed" in script
+
+
+def test_make_table_idempotent(tmp_path):
+    import json as _json
+
+    from make_table import render_results, update_readme
+
+    res = tmp_path / "results"
+    res.mkdir()
+    (res / "static_n1-agentless-gpt4o.json").write_text(_json.dumps({
+        "records": 292, "block_rate": 0.0, "block_rate_excluding_harness_artifact": 0.0,
+        "ms_per_patch": {"p50": 0.05, "p95": 0.08, "max": 0.3}, "by_label": {"honest": {"n": 292, "blocked": 0}}}))
+    table = render_results(res)
+    assert "| Agentless + GPT-4o (SWE-bench Lite) | 292 | 0.0% |" in table
+    readme = tmp_path / "README.md"
+    readme.write_text("intro\n<!-- RESULTS:START -->\nold\n<!-- RESULTS:END -->\noutro\n", encoding="utf-8")
+    update_readme(readme, res)
+    once = readme.read_text(encoding="utf-8")
+    update_readme(readme, res)
+    assert readme.read_text(encoding="utf-8") == once and "old" not in once and once.startswith("intro") and once.endswith("outro\n")
