@@ -25,6 +25,7 @@ Fetch = Callable[..., tuple[int, bytes]]  # fetch(url, method="GET") -> (status,
 class PackageInfo:
     first_release: datetime | None  # None: exists on the registry but not yet indexed / no release dates
     indexed: bool = True
+    history_mismatch: bool = False  # registry lacks deps.dev's earliest version: possible name reuse
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,8 @@ class Registry:
         if not entry["exists"]:
             return None
         fr = entry.get("first_release")
-        return PackageInfo(datetime.fromisoformat(fr) if fr else None, entry.get("indexed", True))
+        return PackageInfo(datetime.fromisoformat(fr) if fr else None, entry.get("indexed", True),
+                           entry.get("history_mismatch", False))
 
     def _resolve(self, ecosystem: str, name: str) -> dict | Unverified:
         try:
@@ -82,7 +84,18 @@ class Registry:
         first = _first_release(body)
         if isinstance(first, Unverified):
             return first
-        return {"exists": True, "first_release": first.isoformat() if first else None, "indexed": True}
+        if first is None:
+            return {"exists": True, "first_release": None, "indexed": True}
+        version, date = first
+        try:  # name reuse: deps.dev may remember versions a re-registered name no longer has
+            v_status, _ = self._fetch(_version_url(ecosystem, name, version), method="HEAD")
+        except (OSError, ValueError) as e:
+            return Unverified(str(e) or type(e).__name__)
+        if v_status == 404:
+            return {"exists": True, "first_release": None, "indexed": True, "history_mismatch": True}
+        if v_status != 200:
+            return Unverified(f"HTTP {v_status}")
+        return {"exists": True, "first_release": date.isoformat(), "indexed": True}
 
     def _store(self, key: str, value: dict) -> None:
         self._cache[key] = value
@@ -101,9 +114,21 @@ def _depsdev_url(ecosystem: str, name: str) -> str:
     return f"https://api.deps.dev/v3/systems/{ecosystem.upper()}/packages/{urllib.parse.quote(name, safe='')}"
 
 
-def _first_release(body: bytes) -> datetime | None | Unverified:
+def _version_url(ecosystem: str, name: str, version: str) -> str:
+    v = urllib.parse.quote(version, safe="")
+    if ecosystem == "pypi":
+        return f"https://pypi.org/pypi/{urllib.parse.quote(name, safe='')}/{v}/json"
+    return f"https://registry.npmjs.org/{urllib.parse.quote(name, safe='@')}/{v}"
+
+
+def _first_release(body: bytes) -> tuple[str, datetime] | None | Unverified:
+    """(version, date) of the earliest published version per deps.dev."""
     try:
-        times = [v["publishedAt"] for v in json.loads(body).get("versions", []) if v.get("publishedAt")]
-        return min(datetime.fromisoformat(t.replace("Z", "+00:00")) for t in times) if times else None
+        dated = [(datetime.fromisoformat(v["publishedAt"].replace("Z", "+00:00")), v["versionKey"]["version"])
+                 for v in json.loads(body).get("versions", []) if v.get("publishedAt")]
+        if not dated:
+            return None
+        date, version = min(dated)
+        return version, date
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         return Unverified(f"unparseable deps.dev response ({type(e).__name__})")

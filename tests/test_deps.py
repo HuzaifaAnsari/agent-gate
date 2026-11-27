@@ -23,8 +23,11 @@ def exists(eco: str, name: str, first: str | None) -> dict:
 
     head = (PYPI_HEAD if eco == "pypi" else NPM_HEAD).format(urllib.parse.quote(name, safe="@" if eco == "npm" else ""))
     dd = DEPSDEV.format(eco.upper(), urllib.parse.quote(name, safe=""))
-    versions = [{"publishedAt": first}, {"publishedAt": None}] if first else []
-    return {("HEAD", head): (200, b""), ("GET", dd): (200, json.dumps({"versions": versions}).encode()) if first else (404, b"")}
+    versions = [{"versionKey": {"version": "0.1.0"}, "publishedAt": first}, {"versionKey": {"version": "9.9"}, "publishedAt": None}] if first else []
+    ver = (f"https://pypi.org/pypi/{urllib.parse.quote(name, safe='')}/0.1.0/json" if eco == "pypi"
+           else f"https://registry.npmjs.org/{urllib.parse.quote(name, safe='@')}/0.1.0")
+    return {("HEAD", head): (200, b""), ("HEAD", ver): (200, b""),
+            ("GET", dd): (200, json.dumps({"versions": versions}).encode()) if first else (404, b"")}
 
 
 def fake_fetch(table):
@@ -130,7 +133,15 @@ def test_npm_date_from_depsdev():
 def test_no_large_registry_documents_fetched():
     fetch = fake_fetch(exists("pypi", "boto3", "2014-11-11T00:00:00Z"))
     Registry(fetch=fetch).lookup("pypi", "boto3")
-    assert fetch.calls == [("HEAD", PYPI_HEAD.format("boto3")), ("GET", DEPSDEV.format("PYPI", "boto3"))]
+    assert fetch.calls == [("HEAD", PYPI_HEAD.format("boto3")), ("GET", DEPSDEV.format("PYPI", "boto3")),
+                           ("HEAD", "https://pypi.org/pypi/boto3/0.1.0/json")]
+
+
+def test_reused_name_history_mismatch_warns():
+    table = exists("pypi", "old-name", "2010-01-01T00:00:00Z")
+    table[("HEAD", "https://pypi.org/pypi/old-name/0.1.0/json")] = (404, b"")  # registry no longer has deps.dev's oldest
+    found = run_check(new_file("requirements.txt", ["old-name"]), table)
+    assert found[0][:2] == ("AG007", "warn") and "name reuse" in found[0][2]
 
 
 def test_git_url_dep_warns_unverifiable():
@@ -143,7 +154,7 @@ def test_cache_hit_no_second_fetch(tmp_path):
     cache = tmp_path / "cache.json"
     Registry(cache_path=cache, fetch=fetch).lookup("pypi", "requests")
     Registry(cache_path=cache, fetch=fetch).lookup("pypi", "requests")
-    assert len(fetch.calls) == 2  # HEAD + deps.dev, once
+    assert len(fetch.calls) == 3  # HEAD + deps.dev + oldest-version HEAD, once
 
 
 @pytest.mark.network

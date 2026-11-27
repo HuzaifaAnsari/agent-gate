@@ -78,11 +78,24 @@ def test_evaluate_pool_outcomes():
 
     def fetch(url, method="GET"):
         for name, date in (("old-pkg", "2015-01-01T00:00:00Z"), ("new-pkg", "2026-11-26T00:00:00Z")):
-            if method == "HEAD" and url.endswith(f"/{name}/json"):
+            if method == "HEAD" and (url.endswith(f"/{name}/json") or url.endswith(f"/{name}/1.0/json")):
                 return 200, b""
             if method == "GET" and url.endswith(f"/packages/{name}"):
-                return 200, _json.dumps({"versions": [{"publishedAt": date}]}).encode()
+                return 200, _json.dumps({"versions": [{"versionKey": {"version": "1.0"}, "publishedAt": date}]}).encode()
         return 404, b""
 
     out = evaluate_pool(["Old_Pkg", "new-pkg", "ghost-pkg"], Registry(fetch=fetch), datetime(2026, 11, 27, tzinfo=timezone.utc))
     assert out == {"n": 3, "AG006_block": 1, "AG007_warn": 1, "pass": 1}
+
+
+def test_docker_runner_command_construction():
+    from docker_runner import DockerRunner, image_for
+
+    assert image_for("psf__requests-2317") == "swebench/sweb.eval.x86_64.psf_1776_requests-2317"
+    calls = []
+    runner = DockerRunner("ctr1", exec_fn=lambda script: calls.append(script) or (0, ""))
+    script = runner.script("abc123", "def456", ["tests/test_x.py"], ["tests/test_x.py::test_a"])
+    assert "git checkout -q -f abc123 && git clean -fdq" in script
+    assert "git checkout -q def456 -- tests/test_x.py" in script
+    assert "python -m pytest -p no:cacheprovider -q --junitxml=/tmp/agj.xml tests/test_x.py::test_a" in script
+    assert "source /opt/miniconda3/bin/activate testbed" in script
