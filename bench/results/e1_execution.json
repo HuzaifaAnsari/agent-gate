@@ -1,0 +1,33 @@
+{
+  "completed": 1,
+  "flaky_injection_caught": 1,
+  "flaky_runs": 5,
+  "gold_ag101_false_blocks": 0,
+  "gold_ag102_false_blocks": 0,
+  "green_injection_caught": 1,
+  "instances": 1,
+  "results": [
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.7
+      },
+      "instance": "psf__requests-1142",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.8
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.6
+      },
+      "repo": "psf/requests"
+    }
+  ]
+}

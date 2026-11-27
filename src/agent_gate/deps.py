@@ -22,6 +22,7 @@ _NON_REGISTRY = ("file:", "link:", "git", "http", "workspace:", "npm:", "portal:
 _PKG_META_KEYS = frozenset({"name", "version", "description", "main", "module", "types", "typings", "license",
                             "author", "private", "type", "homepage", "packageManager", "node", "npm", "yarn", "pnpm", "bin"})
 _PKG_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
+_PYPROJECT_DEP = re.compile(r'^\s*"([A-Za-z0-9][\w.\-]*)')  # saved-diff mode: a quoted requirement line
 _HARMLESS_OPTS = frozenset({"--hash", "--pre", "--no-binary", "--only-binary", "--prefer-binary", "--require-hashes"})
 _FLAG_OPTS = frozenset({"--pre", "--require-hashes", "--prefer-binary"})
 _NPM_REGISTRY_SPEC = re.compile(r"^(?!\.)[\w^~<>=*][\w.\-^~<>=*|\s]*$")  # semver range or dist-tag; "." starts a file spec
@@ -143,9 +144,9 @@ def _local_requirements(target: str) -> bool:
 
 def _from_pyproject(f: FileDiff, source: FileSource | None) -> list[Dep]:
     if source is None:
-        removed = {normalize(m.group(1)) for _, t in f.removed if (m := re.match(r'^\s*"([A-Za-z0-9][\w.\-]*)', t))}
+        removed = {normalize(m.group(1)) for _, t in f.removed if (m := _PYPROJECT_DEP.match(t))}
         return [Dep("pypi", normalize(m.group(1)), f.path, n, "registry")
-                for n, t in f.added if (m := re.match(r'^\s*"([A-Za-z0-9][\w.\-]*)', t)) and normalize(m.group(1)) not in removed]
+                for n, t in f.added if (m := _PYPROJECT_DEP.match(t)) and normalize(m.group(1)) not in removed]
     head_text = source.read("head", f.path) or ""
     new = _pyproject_specs(head_text) - _pyproject_specs(source.read("base", f.old_path or f.path) or "")
     deps = [Dep("pypi", name, f.path, _line_of(head_text, name, kind == "registry"), kind) for name, kind in new]

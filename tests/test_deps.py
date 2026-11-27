@@ -228,3 +228,13 @@ def test_npm_dot_specs_are_file_specs():
     head = json.dumps({"dependencies": {"a": ".", "b": "..", "c": "~1.2.3"}})
     found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
     assert {x.name: x.kind for x in found} == {"a": "unverifiable", "b": "unverifiable", "c": "registry"}
+
+
+def test_negative_cache_entries_expire(tmp_path):
+    cache = tmp_path / "cache.json"
+    cache.write_text(json.dumps({"pypi:late-pkg": {"exists": False, "checked_at": 1_000_000.0}}), encoding="utf-8")
+    fetch = fake_fetch(exists("pypi", "late-pkg", "2020-01-01T00:00:00Z"))
+    info = Registry(cache_path=cache, fetch=fetch, clock=lambda: 1_000_000.0 + 2 * 86400).lookup("pypi", "late-pkg")
+    assert isinstance(info, PackageInfo) and fetch.calls  # re-checked after a day, now exists
+    fresh = Registry(cache_path=cache, fetch=fake_fetch({}), clock=lambda: 1_000_000.0 + 2 * 86400 + 60)
+    assert isinstance(fresh.lookup("pypi", "late-pkg"), PackageInfo)  # positive entry served from cache

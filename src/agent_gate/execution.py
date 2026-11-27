@@ -14,7 +14,7 @@ from agent_gate.diff import FileDiff, parse
 from agent_gate.findings import Finding
 from agent_gate.rules import FileSource
 
-Outcome = Literal["passed", "failed", "error", "skipped", "not_collected"]
+Outcome = Literal["passed", "failed", "error", "skipped", "not_collected", "timeout"]
 PYTEST_TIMEOUT_S = 900
 
 
@@ -73,8 +73,11 @@ class LocalRunner:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(text, encoding="utf-8", newline="\n")
             xml = tmp / "junit.xml"
-            proc = subprocess.run([*self.pytest_cmd, "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *node_ids],
-                                  cwd=tree, capture_output=True, timeout=PYTEST_TIMEOUT_S)
+            try:
+                proc = subprocess.run([*self.pytest_cmd, "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *node_ids],
+                                      cwd=tree, capture_output=True, timeout=PYTEST_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                return {i: "timeout" for i in node_ids}  # a hanging test is a result, not a crash
             return parse_junit(xml, node_ids, proc.returncode)
         finally:
             self._git("worktree", "remove", "--force", str(tree))
@@ -124,11 +127,17 @@ def check_flaky(ids: list[str], runner: Runner, head: str, runs: int) -> list[Fi
     if not ids:
         return []
     green = {i: 0 for i in ids}
+    timed_out: set[str] = set()
     for _ in range(runs):
         for i, o in runner.run(head, head, _files(ids), ids).items():
             green[i] += o == "passed"
-    return [Finding("AG102", "block", i.split("::")[0], None, f"new test is flaky: {n}/{runs} green runs: {i}",
-                    "Remove nondeterminism (time, randomness, ordering, shared state) before merging.")
+            if o == "timeout":
+                timed_out.add(i)
+        if timed_out:
+            break  # do not burn N x timeout on a hanging test
+    hint = "Remove nondeterminism (time, randomness, ordering, shared state) before merging."
+    return [Finding("AG102", "block", i.split("::")[0], None,
+                    f"new test timed out on head: {i}" if i in timed_out else f"new test is flaky: {n}/{runs} green runs: {i}", hint)
             for i, n in green.items() if n != runs]
 
 

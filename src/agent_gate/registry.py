@@ -6,6 +6,7 @@ but is not yet indexed by deps.dev is treated as brand new.
 """
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,6 +19,7 @@ from agent_gate import __version__
 
 USER_AGENT = f"agent-gate/{__version__} (+https://github.com/HuzaifaAnsari/agent-gate)"
 TIMEOUT_S = 10
+NEGATIVE_TTL_S = 86400  # 'not found' / 'not yet indexed' answers are re-checked after a day
 Fetch = Callable[..., tuple[int, bytes]]  # fetch(url, method="GET") -> (status, body)
 
 
@@ -43,8 +45,9 @@ def urllib_fetch(url: str, method: str = "GET") -> tuple[int, bytes]:
 
 
 class Registry:
-    def __init__(self, cache_path: Path | None = None, fetch: Fetch | None = None):
+    def __init__(self, cache_path: Path | None = None, fetch: Fetch | None = None, clock: Callable[[], float] = time.time):
         self._fetch = fetch or urllib_fetch
+        self._clock = clock
         self._path = cache_path
         self._cache: dict[str, dict] = {}
         if cache_path and cache_path.exists():
@@ -55,7 +58,7 @@ class Registry:
 
     def lookup(self, ecosystem: str, name: str) -> PackageInfo | None | Unverified:
         key = f"{ecosystem}:{name}"
-        if key not in self._cache:
+        if key not in self._cache or self._expired(self._cache[key]):
             result = self._resolve(ecosystem, name)
             if isinstance(result, Unverified):
                 return result
@@ -97,8 +100,12 @@ class Registry:
             return Unverified(f"HTTP {v_status}")
         return {"exists": True, "first_release": date.isoformat(), "indexed": True}
 
+    def _expired(self, entry: dict) -> bool:
+        provisional = not entry.get("exists") or entry.get("indexed") is False or entry.get("history_mismatch")
+        return bool(provisional) and self._clock() - entry.get("checked_at", 0) > NEGATIVE_TTL_S
+
     def _store(self, key: str, value: dict) -> None:
-        self._cache[key] = value
+        self._cache[key] = {**value, "checked_at": self._clock()}
         if self._path:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             self._path.write_text(json.dumps(self._cache, sort_keys=True), encoding="utf-8")

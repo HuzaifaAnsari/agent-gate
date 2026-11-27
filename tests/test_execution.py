@@ -94,3 +94,42 @@ def test_new_test_ids_include_unittest_testcase_subclasses():
 
     src = "import unittest\n\nclass RequestsTestCase(unittest.TestCase):\n    def test_new(self):\n        pass\n\n    def helper(self):\n        pass\n\nclass Helper:\n    def test_not_collected(self):\n        pass\n"
     assert _ids(src, "test_requests.py") == ["test_requests.py::RequestsTestCase::test_new"]
+
+
+class _FakeRunner:
+    def __init__(self, outcome):
+        self.outcome, self.calls = outcome, 0
+
+    def run(self, code_ref, tests_ref, test_files, node_ids):
+        self.calls += 1
+        return {i: self.outcome for i in node_ids}
+
+
+def test_timeout_on_head_blocks_flaky_and_stops_rerunning():
+    runner = _FakeRunner("timeout")
+    found = check_flaky(["tests/test_a.py::test_hang"], runner, "head", runs=5)
+    assert [f.rule for f in found] == ["AG102"] and "timed out" in found[0].message and runner.calls == 1
+
+
+def test_local_runner_timeout_returns_timeout_outcome(repo, monkeypatch):
+    import agent_gate.execution as ex
+
+    repo.commit("t", {"tests/test_zero.py": "def test_zero():\n    assert True\n"})
+    monkeypatch.setattr(ex, "PYTEST_TIMEOUT_S", 1)
+    runner = LocalRunner(repo.root, pytest_cmd=("python", "-c", "import time; time.sleep(10)"))
+    head = repo.git("rev-parse", "HEAD").strip()
+    assert runner.run(head, head, ["tests/test_zero.py"], ["tests/test_zero.py::test_zero"]) == {"tests/test_zero.py::test_zero": "timeout"}
+
+
+def test_cli_subprocess_failure_exits_2(repo, capsys, monkeypatch):
+    import subprocess
+
+    import agent_gate.execution as ex
+
+    def boom(source, config):
+        raise subprocess.CalledProcessError(128, ["git", "worktree", "add"])
+
+    monkeypatch.setattr(ex, "run_execution_checks", boom)
+    repo.commit("t", {"tests/test_zero.py": "def test_zero():\n    assert True\n"})
+    assert main(["check", "--repo", str(repo.root), "--base", "main", "--no-network", "--execution"]) == 2
+    assert "agent-gate error" in capsys.readouterr().err

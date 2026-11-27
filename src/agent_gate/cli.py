@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return _check(args)
-    except (GitError, ValueError, OSError) as e:
+    except (GitError, ValueError, OSError, subprocess.SubprocessError) as e:
         print(f"agent-gate error: {e}", file=sys.stderr)
         return 2
 
