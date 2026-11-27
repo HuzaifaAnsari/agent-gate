@@ -43,6 +43,47 @@ def test_pyproject_header_line_protected_without_source():
     assert rules(check_protected(files, CFG, None)) == [("AG001", "block", "pyproject.toml")]
 
 
+def test_pyproject_dotted_key_edit_protected_with_source():
+    base = '[project]\nname = "x"\n'
+    head = '[project]\nname = "x"\n\n[tool]\npytest.ini_options.addopts = "--deselect tests/test_a.py"\n'
+    files = parse(modified("pyproject.toml", [], ["[tool]", 'pytest.ini_options.addopts = "--deselect tests/test_a.py"'], start=4))
+    assert rules(check_protected(files, CFG, FakeSource({"pyproject.toml": base}, {"pyproject.toml": head}))) == [
+        ("AG001", "block", "pyproject.toml")
+    ]
+
+
+def test_pyproject_dotted_key_edit_protected_without_source():
+    files = parse(modified("pyproject.toml", [], ['tool.coverage.report.fail_under = 0'], start=9))
+    assert rules(check_protected(files, CFG, None)) == [("AG001", "block", "pyproject.toml")]
+
+
+def test_pyproject_unparseable_head_fails_closed():
+    files = parse(modified("pyproject.toml", ['name = "x"'], ['name = "x'], start=2))
+    src = FakeSource({"pyproject.toml": '[project]\nname = "x"\n'}, {"pyproject.toml": '[project]\nname = "x\n'})
+    assert rules(check_protected(files, CFG, src)) == [("AG001", "block", "pyproject.toml")]
+
+
+def test_pyproject_deleted_with_protected_table_blocks():
+    from helpers import deleted_file
+
+    base = '[tool.pytest.ini_options]\naddopts = "-q"\n'
+    files = parse(deleted_file("pyproject.toml", base.splitlines()))
+    assert rules(check_protected(files, CFG, FakeSource({"pyproject.toml": base}, {}))) == [("AG001", "block", "pyproject.toml")]
+
+
+def test_pyproject_renamed_away_blocks():
+    text = "diff --git a/pyproject.toml b/pyproject.old\nsimilarity index 100%\nrename from pyproject.toml\nrename to pyproject.old\n"
+    base = '[tool.pytest.ini_options]\naddopts = "-q"\n'
+    src = FakeSource({"pyproject.toml": base}, {"pyproject.old": base})
+    assert [f.rule for f in check_protected(parse(text), CFG, src)] == ["AG001"]
+
+
+def test_marker_variants_block():
+    lines = ["x = 1  # NOQA", "y = 2  # Type: Ignore", "@mark.skip", "@pt.mark.xfail(strict=False)", "__test__ = False", "@skipIf(True, 'x')"]
+    found = check_markers(parse(modified("tests/test_a.py", [], lines, start=1)), CFG)
+    assert [f.line for f in found] == [1, 2, 3, 4, 5, 6]
+
+
 def test_skip_marker_added_blocks_python_and_js():
     py = modified("tests/test_a.py", [], ["@pytest.mark.skip(reason='flaky')"], start=3)
     js = modified("src/a.test.ts", ["it('adds', () => {"], ["it.skip('adds', () => {"], start=1)
