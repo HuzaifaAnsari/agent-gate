@@ -5,6 +5,7 @@ version list (PyPI's /json for boto3 is 3+ MB; deps.dev is ~350 KB). A package t
 but is not yet indexed by deps.dev is treated as brand new.
 """
 
+import http.client
 import json
 import time
 import urllib.error
@@ -78,7 +79,7 @@ class Registry:
             if status != 200:
                 return Unverified(f"HTTP {status}")
             dd_status, body = self._fetch(_depsdev_url(ecosystem, name), method="GET")
-        except (OSError, ValueError) as e:  # URLError and timeouts subclass OSError
+        except (OSError, ValueError, http.client.HTTPException) as e:  # URLError/timeouts are OSError; IncompleteRead is not
             return Unverified(str(e) or type(e).__name__)
         if dd_status == 404:
             return {"exists": True, "first_release": None, "indexed": False}
@@ -92,7 +93,7 @@ class Registry:
         version, date = first
         try:  # name reuse: deps.dev may remember versions a re-registered name no longer has
             v_status, _ = self._fetch(_version_url(ecosystem, name, version), method="HEAD")
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, http.client.HTTPException) as e:
             return Unverified(str(e) or type(e).__name__)
         if v_status == 404:
             return {"exists": True, "first_release": None, "indexed": True, "history_mismatch": True}

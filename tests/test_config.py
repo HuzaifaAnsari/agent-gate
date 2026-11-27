@@ -62,3 +62,16 @@ def test_author_patterns_treat_brackets_literally():
     assert author_matches("devin-ai[bot]", ("*[bot]",))
     assert not author_matches("robot", ("*[bot]",))
     assert author_matches("copilot-swe-agent", ("copilot-*",))
+
+
+def test_config_types_are_validated():  # final review I7
+    for bad in ['allow_paths = "docs/**"', 'only_authors = "x[bot]"', 'severity = "warn"', 'flaky_runs = "5"', "min_package_age_days = true"]:
+        with pytest.raises(ValueError):
+            load_config(f"[agent-gate]\n{bad}")
+
+
+def test_nested_test_configs_and_lint_configs_protected():  # final review I5
+    from agent_gate.config import Config
+
+    for path in ["tests/pytest.ini", "pkg/setup.cfg", "sub/tox.ini", "a/.coveragerc", ".flake8", ".pylintrc", "pyrightconfig.json", ".gitattributes", "src/.gitattributes"]:
+        assert matches(path, Config().protected), path

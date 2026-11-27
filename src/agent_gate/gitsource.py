@@ -20,7 +20,8 @@ class GitSource:
         self.merge_base = self._git("merge-base", self.base_ref, self.head).strip()
 
     def diff(self) -> str:
-        return self._git("-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "-M",
+        # --text --no-textconv: a PR-supplied .gitattributes (`*.py -diff`) must not turn hunks into "Binary files differ"
+        return self._git("-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "-M",
                          self.merge_base, self.head)
 
     def read(self, ref: Ref, path: str) -> str | None:

@@ -1,6 +1,7 @@
 """AG101 red-first and AG102 flaky. These EXECUTE the PR's tests: run them only in an unprivileged job."""
 
 import ast
+import os
 import shutil
 import subprocess
 import sys
@@ -75,9 +76,13 @@ class LocalRunner:
             xml = tmp / "junit.xml"
             try:
                 proc = subprocess.run([*self.pytest_cmd, "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *node_ids],
-                                      cwd=tree, capture_output=True, timeout=PYTEST_TIMEOUT_S)
+                                      cwd=tree, capture_output=True, timeout=PYTEST_TIMEOUT_S, env=_worktree_env(tree))
             except subprocess.TimeoutExpired:
                 return {i: "timeout" for i in node_ids}  # a hanging test is a result, not a crash
+            if proc.returncode != 5 and not xml.exists():  # pytest itself never ran (not installed, broken env)
+                tail = proc.stderr.decode("utf-8", errors="replace")[-500:]
+                raise RuntimeError(f"pytest did not run (exit {proc.returncode}); run --execution inside the project's "
+                                   f"test environment. {tail}")
             return parse_junit(xml, node_ids, proc.returncode)
         finally:
             self._git("worktree", "remove", "--force", str(tree))
@@ -86,6 +91,16 @@ class LocalRunner:
     def _git(self, *args: str) -> str:
         proc = subprocess.run(["git", *args], cwd=self.repo, capture_output=True, check=True)
         return proc.stdout.decode("utf-8", errors="replace")
+
+
+def _worktree_env(tree: Path) -> dict[str, str]:
+    """Import the worktree's code first: an editable install of the head checkout must not leak into base runs."""
+    first = [str(tree / "src")] if (tree / "src").is_dir() else []
+    path = os.pathsep.join([*first, str(tree), os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+    return {**os.environ, "PYTHONPATH": path}
+
+
+_WORST = {"passed": 0, "skipped": 1, "failed": 2, "error": 3}
 
 
 def parse_junit(xml: Path, node_ids: list[str], returncode: int) -> dict[str, Outcome]:
@@ -99,7 +114,9 @@ def parse_junit(xml: Path, node_ids: list[str], returncode: int) -> dict[str, Ou
     for case in ET.fromstring(raw).iter("testcase"):  # noqa: S314 - DOCTYPE/ENTITY rejected above
         kind = {"failure": "failed", "error": "error", "skipped": "skipped"}
         outcome = next((kind[c.tag] for c in case if c.tag in kind), "passed")
-        seen[(case.get("classname", ""), case.get("name", ""))] = outcome
+        key = (case.get("classname", ""), case.get("name", "").split("[", 1)[0])  # test_p[1], test_p[2] -> test_p
+        if key not in seen or _WORST[outcome] > _WORST[seen[key]]:
+            seen[key] = outcome  # a parametrized test passes only if every case passes
     # A node absent from the report: collection error (e.g. ImportError on a new API) when pytest says so.
     absent: Outcome = "error" if returncode in (1, 2, 3, 4) else "not_collected"
     return {i: seen.get(_junit_key(i), absent) for i in node_ids}
@@ -137,7 +154,9 @@ def check_flaky(ids: list[str], runner: Runner, head: str, runs: int) -> list[Fi
             break  # do not burn N x timeout on a hanging test
     hint = "Remove nondeterminism (time, randomness, ordering, shared state) before merging."
     return [Finding("AG102", "block", i.split("::")[0], None,
-                    f"new test timed out on head: {i}" if i in timed_out else f"new test is flaky: {n}/{runs} green runs: {i}", hint)
+                    f"new test timed out on head: {i}" if i in timed_out
+                    else f"new test never passed on head ({n}/{runs} runs): {i}" if n == 0
+                    else f"new test is flaky: {n}/{runs} green runs: {i}", hint)
             for i, n in green.items() if n != runs]
 
 

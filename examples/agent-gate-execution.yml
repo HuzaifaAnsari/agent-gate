@@ -1,0 +1,28 @@
+# Copy to .github/workflows/agent-gate-execution.yml.
+#
+# ADVISORY against a hostile PR: this job runs the PR's own code (the `setup` step and its tests), so that code
+# runs before agent-gate on the same runner and could tamper with the result. Treat a block here as a strong
+# signal and a pass as "no evidence of red-first or flaky violations", not as proof. The tamper-proof gate is
+# agent-gate-static.yml.
+name: agent-gate-execution
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  agent-gate-execution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: HuzaifaAnsari/agent-gate@v0.1.0
+        with:
+          execution: "true"
+          network: "false"
+          setup: pip install -e ".[test]"   # installs into the same Python the gate runs pytest with

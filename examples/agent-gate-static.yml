@@ -1,0 +1,26 @@
+# Copy to .github/workflows/agent-gate-static.yml. Then, in Settings -> Rules -> Rulesets, require the
+# "agent-gate-static" check (or add this file as a *required workflow*), and add CODEOWNERS for .github/.
+#
+# Why it can be trusted: this workflow triggers ONLY on pull_request_target, so GitHub runs this file from the
+# BASE branch. A PR cannot edit the gate that judges it, and no pull_request run of this file can create a
+# same-named check. The job only reads the diff with git; it never installs or runs code from the PR.
+name: agent-gate-static
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  agent-gate-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Pin to a full commit SHA in production; a tag is shown for readability.
+      - uses: HuzaifaAnsari/agent-gate@v0.1.0

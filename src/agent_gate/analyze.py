@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import datetime, timezone
 
-from agent_gate.config import Config
+from agent_gate.config import Config, matches
 from agent_gate.deps import check_dependencies
 from agent_gate.diff import parse
 from agent_gate.findings import Finding
@@ -26,7 +26,8 @@ def analyze(diff_text: str, config: Config, source: FileSource | None = None,
     )
     if registry is not None:
         found += check_dependencies(files, config, source, registry, now or datetime.now(timezone.utc))
-    return apply_severity(found, config)
+    allowed = [f for f in found if not matches(f.path, config.allow_paths)]  # maintainer exemptions, base config only
+    return apply_severity(allowed, config)
 
 
 def apply_severity(findings: list[Finding], config: Config) -> list[Finding]:

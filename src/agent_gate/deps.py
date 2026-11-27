@@ -59,7 +59,9 @@ def added_dependencies(files: list[FileDiff], source: FileSource | None) -> list
 
 def check_dependencies(files: list[FileDiff], config: Config, source: FileSource | None,
                        registry: Registry, now: datetime) -> list[Finding]:
-    out = []
+    out = [Finding("AG006", "block", f.path, None, "dependency manifest changed as binary: its contents cannot be checked",
+                   "Commit manifests as text; a .gitattributes `-diff` on a manifest hides added packages.")
+           for f in files if f.is_binary and _is_manifest(f.path)]
     for d in added_dependencies(files, source):
         if d.kind == "unverifiable":
             out.append(Finding("AG007", "warn", d.path, d.line, f"cannot verify non-registry dependency: {d.name}",
@@ -75,6 +77,10 @@ def check_dependencies(files: list[FileDiff], config: Config, source: FileSource
         else:
             out += _age_finding(d, info, config, now)
     return out
+
+
+def _is_manifest(path: str) -> bool:
+    return matches(path, _REQ_GLOBS) or posixpath.basename(path) in ("pyproject.toml", "package.json")
 
 
 def _age_finding(d: Dep, info: PackageInfo, config: Config, now: datetime) -> list[Finding]:

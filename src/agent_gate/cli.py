@@ -19,15 +19,18 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return _check(args)
-    except (GitError, ValueError, OSError, subprocess.SubprocessError) as e:
+    except (GitError, ValueError, OSError, subprocess.SubprocessError, RuntimeError) as e:
         print(f"agent-gate error: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - a crash must read as "gate error" (2), never as "blocked" (1)
+        print(f"agent-gate error: unexpected {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 
 
 def _check(args: argparse.Namespace) -> int:
     source = None
     if args.diff_file:
-        diff = Path(args.diff_file).read_bytes().decode("utf-8", errors="replace")
+        diff = read_diff_file(Path(args.diff_file))
         config = load_config(Path(args.config).read_text(encoding="utf-8") if args.config else None)
     else:
         source = GitSource(Path(args.repo), args.base, args.head)
@@ -46,6 +49,18 @@ def _check(args: argparse.Namespace) -> int:
         findings += run_execution_checks(source, config)
     print(render(findings, args.format))
     return 1 if any(f.severity == "block" for f in findings) else 0
+
+
+def read_diff_file(path: Path) -> str:
+    """Decode a saved diff, including PowerShell 5.1's UTF-16 `git diff > pr.diff`; refuse text that is not a diff."""
+    raw = path.read_bytes()
+    if raw[:2] in (bytes([0xFF, 0xFE]), bytes([0xFE, 0xFF])):  # UTF-16 byte-order marks
+        text = raw.decode("utf-16", errors="replace")
+    else:
+        text = raw.decode("utf-8-sig", errors="replace")
+    if text.strip() and "diff --git " not in text:
+        raise ValueError(f"{path} is not a git unified diff (no 'diff --git' headers)")
+    return text
 
 
 def default_cache() -> Path:

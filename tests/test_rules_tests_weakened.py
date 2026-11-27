@@ -101,3 +101,18 @@ def test_pure_rename_of_test_file_ok():
 
 def test_non_test_file_ignored():
     assert run(modified("src/api.py", ["    assert x  # invariant"], [], start=2)) == []
+
+
+def test_binary_diff_of_test_file_blocks():  # final review C1
+    text = "diff --git a/tests/test_a.py b/tests/test_a.py\nindex 1..2 100644\nBinary files a/tests/test_a.py and b/tests/test_a.py differ\n"
+    assert run(text) == [("AG002", "block", None)]
+
+
+def test_large_rewrite_hunk_is_linear():  # final review I1
+    import time
+
+    n = 8000
+    d = modified("tests/test_big.py", [f"    assert f({i}) == {i}" for i in range(n)], [f"    assert g({i}) == {i}" for i in range(n)], start=1)
+    t0 = time.perf_counter()
+    check_tests_weakened(parse(d), CFG)
+    assert time.perf_counter() - t0 < 2.0

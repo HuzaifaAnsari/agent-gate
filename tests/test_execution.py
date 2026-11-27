@@ -133,3 +133,39 @@ def test_cli_subprocess_failure_exits_2(repo, capsys, monkeypatch):
     repo.commit("t", {"tests/test_zero.py": "def test_zero():\n    assert True\n"})
     assert main(["check", "--repo", str(repo.root), "--base", "main", "--no-network", "--execution"]) == 2
     assert "agent-gate error" in capsys.readouterr().err
+
+
+def test_parametrized_cases_are_matched(tmp_path):  # final review I3
+    from agent_gate.execution import parse_junit
+
+    xml = tmp_path / "j.xml"
+    xml.write_text('<testsuites><testsuite><testcase classname="tests.test_a" name="test_p[1]"/>'
+                   '<testcase classname="tests.test_a" name="test_p[2]"><failure/></testcase>'
+                   '<testcase classname="tests.test_a" name="test_q[x]"/></testsuite></testsuites>')
+    assert parse_junit(xml, ["tests/test_a.py::test_p", "tests/test_a.py::test_q"], 1) == {
+        "tests/test_a.py::test_p": "failed", "tests/test_a.py::test_q": "passed"}
+
+
+def test_red_first_uses_base_code_for_src_layout(tmp_path, monkeypatch):  # final review I4
+    r = Repo(tmp_path / "srcrepo")
+    r.commit("base", {"src/pkg/__init__.py": "def f():\n    return 1\n", "tests/test_f.py": "from pkg import f\n\n\ndef test_one():\n    assert f() in (1, 2)\n"})
+    r.branch("agent")
+    r.commit("fix", {"src/pkg/__init__.py": "def f():\n    return 2\n",
+                     "tests/test_f.py": "from pkg import f\n\n\ndef test_one():\n    assert f() in (1, 2)\n\n\ndef test_two():\n    assert f() == 2\n"})
+    monkeypatch.setenv("PYTHONPATH", str(r.root / "src"))  # what `pip install -e .` of the head checkout amounts to
+    src = GitSource(r.root, "main")
+    ids = new_test_ids(parse(src.diff()), src)
+    assert check_red_first(ids, LocalRunner(r.root), src.merge_base, src.head) == []
+
+
+def test_pytest_not_runnable_is_an_error_not_flaky(repo):  # final review I11
+    repo.commit("t", {"tests/test_zero.py": "def test_zero():\n    assert True\n"})
+    runner = LocalRunner(repo.root, pytest_cmd=("python", "-c", "import sys; sys.exit(1)"))
+    head = repo.git("rev-parse", "HEAD").strip()
+    with pytest.raises(RuntimeError, match="pytest did not run"):
+        runner.run(head, head, ["tests/test_zero.py"], ["tests/test_zero.py::test_zero"])
+
+
+def test_never_green_is_not_called_flaky():
+    found = check_flaky(["tests/test_a.py::test_bad"], _FakeRunner("failed"), "head", runs=3)
+    assert "never passed on head (0/3 runs)" in found[0].message

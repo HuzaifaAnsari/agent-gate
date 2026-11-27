@@ -238,3 +238,16 @@ def test_negative_cache_entries_expire(tmp_path):
     assert isinstance(info, PackageInfo) and fetch.calls  # re-checked after a day, now exists
     fresh = Registry(cache_path=cache, fetch=fake_fetch({}), clock=lambda: 1_000_000.0 + 2 * 86400 + 60)
     assert isinstance(fresh.lookup("pypi", "late-pkg"), PackageInfo)  # positive entry served from cache
+
+
+def test_http_exception_is_unverified_not_crash():  # final review I2
+    import http.client
+
+    found = run_check(new_file("requirements.txt", ["requests"]), {("HEAD", PYPI_HEAD.format("requests")): http.client.IncompleteRead(b"")})
+    assert found[0][0] == "AG007" and "UNVERIFIED" in found[0][2]
+
+
+def test_binary_manifest_blocks():  # final review C1
+    text = "diff --git a/requirements.txt b/requirements.txt\nindex 1..2 100644\nBinary files a/requirements.txt and b/requirements.txt differ\n"
+    found = run_check(text, {})
+    assert found and found[0][:2] == ("AG006", "block") and "binary" in found[0][2]

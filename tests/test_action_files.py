@@ -18,13 +18,17 @@ def test_action_yaml_has_required_inputs():
     assert 'pip install "${{ github.action_path }}"' in text
 
 
-def test_example_static_job_uses_pull_request_target_and_never_runs_pr_code():
-    text = (ROOT / "examples" / "agent-gate.yml").read_text(encoding="utf-8")
-    static, execution = text.split("\n  execution:\n", 1)
-    assert "pull_request_target" in text
-    assert "contents: read" in static and "github.event_name == 'pull_request_target'" in static
-    assert "setup:" not in static and "execution: \"true\"" not in static
-    assert "github.event_name == 'pull_request'" in execution and 'execution: "true"' in execution
+def test_static_workflow_is_pull_request_target_only_with_unique_job_name():
+    text = (ROOT / "examples" / "agent-gate-static.yml").read_text(encoding="utf-8")
+    on_block = text.split("\non:\n", 1)[1].split("\njobs:\n", 1)[0]
+    assert "pull_request_target" in on_block and re.search(r"^\s+pull_request:", on_block, re.M) is None
+    assert "agent-gate-static:" in text and "contents: read" in text and "persist-credentials: false" in text
+    assert "setup:" not in text and 'execution: "true"' not in text
+
+
+def test_execution_workflow_is_separate_and_marked_advisory():
+    text = (ROOT / "examples" / "agent-gate-execution.yml").read_text(encoding="utf-8")
+    assert "pull_request_target" not in text and 'execution: "true"' in text and "ADVISORY" in text
 
 
 def test_ci_runs_tests_with_coverage_floor():

@@ -48,6 +48,8 @@ def _norm(text: str) -> str:
 def _file_finding(f: FileDiff) -> Finding | None:
     if f.status == "D":
         return Finding("AG002", "block", f.path, None, "existing test file deleted", HINT)
+    if f.is_binary:  # an unreadable test diff fails closed
+        return Finding("AG002", "block", f.path, None, "test file changed as binary: its contents cannot be checked", HINT)
     deleted = _deleted_test(f)
     if deleted:
         line, name = deleted
@@ -55,7 +57,8 @@ def _file_finding(f: FileDiff) -> Finding | None:
     moved = Counter(_norm(t) for _, t in f.added if _is_assert(t))  # identical re-adds = moves, as a multiset
     changed_line = None
     for h in f.hunks:
-        replacements = sum(1 for _, t in h.added if _is_assert(t) and not _is_trivial(t) and _norm(t) not in moved_from(h))
+        removed_here = moved_from(h)  # once per hunk: rebuilding it per added line was quadratic
+        replacements = sum(1 for _, t in h.added if _is_assert(t) and not _is_trivial(t) and _norm(t) not in removed_here)
         for n, t in h.removed:
             if not _is_assert(t):
                 continue

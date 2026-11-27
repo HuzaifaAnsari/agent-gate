@@ -209,3 +209,13 @@ def test_doctest_options_anywhere_and_doctest_source_lines_in_docs():
     d = modified("docs/guide.rst", [], ["    >>> f()  # doctest: +ELLIPSIS, +SKIP", "    >>> import pytest; pytest.skip('x')",
                                         ".. doctest-skip-all", ".. doctest-remote-data::", "Prose about pytest.skip( is fine."])
     assert [f.line for f in check_markers(parse(d), CFG)] == [1, 2, 3, 4]
+
+
+def test_more_skip_mechanisms_block():  # final review I6
+    lines = ["        self.skipTest('later')", "    raise unittest.SkipTest('x')", "np = pytest.importorskip('nonexistent_mod')"]
+    assert [f.line for f in check_markers(parse(modified("tests/test_a.py", [], lines)), CFG)] == [1, 2, 3]
+
+
+def test_pyright_table_protected():  # final review I5
+    files = parse(modified("pyproject.toml", [], ["[tool.pyright]", 'typeCheckingMode = "off"'], start=40))
+    assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]

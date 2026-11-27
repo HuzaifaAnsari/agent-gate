@@ -9,6 +9,7 @@ from agent_gate.findings import Finding
 DOCTEST_SKIP = re.compile(r"(?i:doctest:[^#]*?\+(SKIP|IGNORE_OUTPUT)\b|\.\.\s+doctest-(skip|skip-all|requires|remote-data)\b)")
 SKIP = re.compile(
     r"\bmark\.(skip|skipif|xfail)\b|pytest\.(skip|xfail)\(|unittest\.skip|expectedFailure"
+    r"|\.skipTest\(|\bSkipTest\b|importorskip\("
     r"|@(?:\w+\.)*(skip|skipIf|skipUnless|xfail)\b|__test__\s*=\s*False|" + DOCTEST_SKIP.pattern
 )
 # Prose docs: only doctest directives execute; ``pytest.mark.skip`` in a changelog sentence is just text.

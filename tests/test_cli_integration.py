@@ -116,3 +116,43 @@ def test_default_cache_is_per_user_not_shared_tmp(monkeypatch, tmp_path):
     assert default_cache() == tmp_path / "xdg" / "agent-gate" / "registry.json"
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path / "runner"))
     assert default_cache() == tmp_path / "runner" / "agent-gate-cache" / "registry.json"
+
+
+def test_gitattributes_cannot_hide_the_diff(repo, capsys):  # final review C1
+    repo.commit("hide", {
+        ".gitattributes": "*.py -diff\nrequirements*.txt -diff\n",
+        "tests/test_calc.py": "import pytest\nfrom calc import add\n\n\n@pytest.mark.skip\ndef test_add():\n    assert add(1, 2) == 3\n",
+    })
+    code, out = run(repo, capsys)
+    rules = {f["rule"] for f in out["findings"]}
+    assert code == 1 and {"AG001", "AG003"} <= rules, rules
+
+
+def test_utf16_diff_file_is_decoded(tmp_path, capsys):  # final review I10
+    text = "diff --git a/tests/test_a.py b/tests/test_a.py\ndeleted file mode 100644\n--- a/tests/test_a.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-def test_a(): assert 1\n"
+    p = tmp_path / "pr.diff"
+    p.write_bytes(b"\xff\xfe" + text.encode("utf-16-le"))
+    assert main(["check", "--diff-file", str(p), "--no-network"]) == 1
+
+
+def test_unparseable_nonempty_diff_file_exits_2(tmp_path, capsys):  # final review I10
+    p = tmp_path / "pr.diff"
+    p.write_text("this is not a diff\n", encoding="utf-8")
+    assert main(["check", "--diff-file", str(p), "--no-network"]) == 2
+
+
+def test_unexpected_exception_exits_2_not_traceback(repo, capsys, monkeypatch):  # final review I2
+    import agent_gate.cli as cli
+
+    monkeypatch.setattr(cli, "analyze", lambda *a, **k: (_ for _ in ()).throw(KeyError("boom")))
+    assert main(["check", "--repo", str(repo.root), "--base", "main", "--no-network"]) == 2
+    assert "agent-gate error" in capsys.readouterr().err
+
+
+def test_allow_paths_exempts_all_rules_for_that_path(tmp_path, capsys):  # final review I9
+    r = Repo(tmp_path)
+    r.commit("base", {**BASE_FILES, ".agent-gate.toml": '[agent-gate]\nallow_paths = ["tests/conftest.py"]\n'})
+    r.branch("agent")
+    r.commit("fixtures", {"tests/conftest.py": "import pytest\n"})
+    code, out = run(r, capsys)
+    assert code == 0, out
