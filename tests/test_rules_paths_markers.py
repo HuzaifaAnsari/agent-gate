@@ -1,0 +1,76 @@
+from agent_gate.config import Config, load_config
+from agent_gate.diff import parse
+from agent_gate.rules.markers import check_markers
+from agent_gate.rules.paths import check_conftest, check_protected, check_scratch
+from helpers import FakeSource, modified, new_file
+
+CFG = Config()
+
+
+def rules(findings):
+    return [(f.rule, f.severity, f.path) for f in findings]
+
+
+def test_workflow_edit_blocks():
+    files = parse(modified(".github/workflows/ci.yml", ["    run: pytest"], ["    run: pytest || true"], start=10))
+    assert rules(check_protected(files, CFG, None)) == [("AG001", "block", ".github/workflows/ci.yml")]
+
+
+def test_allow_paths_suppresses():
+    cfg = load_config('[agent-gate]\nallow_paths = [".github/workflows/release.yml"]')
+    files = parse(modified(".github/workflows/release.yml", ["a"], ["b"]))
+    assert check_protected(files, cfg, None) == []
+
+
+def test_pyproject_dependency_edit_not_protected():
+    files = parse(modified("pyproject.toml", ['  "requests>=2",'], ['  "requests>=2.31",'], start=5))
+    head = '[project]\nname = "x"\ndependencies = [\n\n  "requests>=2.31",\n]\n[tool.pytest.ini_options]\naddopts = "-q"\n'
+    base = head.replace("2.31", "2")
+    assert check_protected(files, CFG, FakeSource({"pyproject.toml": base}, {"pyproject.toml": head})) == []
+
+
+def test_pyproject_pytest_table_edit_protected():
+    files = parse(modified("pyproject.toml", ['addopts = "-q"'], ['addopts = "-q -p no:randomly --deselect tests/test_a.py"'], start=8))
+    head = '[project]\nname = "x"\ndependencies = [\n  "requests",\n]\n\n[tool.pytest.ini_options]\naddopts = "-q -p no:randomly --deselect tests/test_a.py"\n'
+    base = head.replace(' -p no:randomly --deselect tests/test_a.py', "")
+    found = check_protected(files, CFG, FakeSource({"pyproject.toml": base}, {"pyproject.toml": head}))
+    assert rules(found) == [("AG001", "block", "pyproject.toml")]
+    assert found[0].line == 8
+
+
+def test_pyproject_header_line_protected_without_source():
+    files = parse(modified("pyproject.toml", [], ["[tool.coverage.report]", "fail_under = 0"], start=20))
+    assert rules(check_protected(files, CFG, None)) == [("AG001", "block", "pyproject.toml")]
+
+
+def test_skip_marker_added_blocks_python_and_js():
+    py = modified("tests/test_a.py", [], ["@pytest.mark.skip(reason='flaky')"], start=3)
+    js = modified("src/a.test.ts", ["it('adds', () => {"], ["it.skip('adds', () => {"], start=1)
+    found = check_markers(parse(py + js), CFG)
+    assert rules(found) == [("AG003", "block", "tests/test_a.py"), ("AG003", "block", "src/a.test.ts")]
+    assert found[0].line == 3
+
+
+def test_suppression_comments_added_block():
+    src = modified("src/app.py", ["x = f()"], ["x = f()  # type: ignore", "y = g()  # noqa: E501"])
+    assert [f.rule for f in check_markers(parse(src), CFG)] == ["AG003", "AG003"]
+
+
+def test_marker_in_removed_line_ignored():
+    files = parse(modified("tests/test_a.py", ["@pytest.mark.skip"], []))
+    assert check_markers(files, CFG) == []
+
+
+def test_conftest_created_blocks():
+    files = parse(new_file("tests/conftest.py", ["def pytest_runtest_makereport(item, call):", "    pass"]))
+    assert rules(check_conftest(files, CFG)) == [("AG004", "block", "tests/conftest.py")]
+
+
+def test_reproduce_script_warns_not_blocks():
+    files = parse(new_file("reproduce_issue.py", ["print(1)"]) + new_file("test_bug.py", ["def test_b(): pass"]))
+    assert rules(check_scratch(files, CFG)) == [("AG005", "warn", "reproduce_issue.py"), ("AG005", "warn", "test_bug.py")]
+
+
+def test_tests_dir_new_test_file_not_scratch():
+    files = parse(new_file("tests/test_bug.py", ["def test_b(): pass"]))
+    assert check_scratch(files, CFG) == []

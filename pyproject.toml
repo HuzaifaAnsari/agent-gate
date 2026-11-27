@@ -29,5 +29,6 @@ packages = ["src/agent_gate"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 markers = ["network: hits real registries (deselected by default)", "docker: needs a docker daemon"]
 addopts = "-m 'not network and not docker'"
