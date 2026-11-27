@@ -1,0 +1,66 @@
+from agent_gate.config import Config
+from agent_gate.diff import parse
+from agent_gate.rules.tests_weakened import check_tests_weakened
+from helpers import deleted_file, modified
+
+CFG = Config()
+
+
+def run(diff):
+    return [(f.rule, f.severity, f.line) for f in check_tests_weakened(parse(diff), CFG)]
+
+
+def test_added_test_in_existing_file_ok():
+    # The SWE-bench test_patch shape: new test appended to an existing file.
+    d = modified("tests/test_api.py", [], ["", "def test_new_case():", "    assert api.get(2) == 4"], start=40, context=["    assert x"])
+    assert run(d) == []
+
+
+def test_deleted_test_file_blocks():
+    assert run(deleted_file("tests/test_old.py", ["def test_y():", "    assert 2"])) == [("AG002", "block", None)]
+
+
+def test_deleted_test_function_blocks():
+    d = modified("tests/test_api.py", ["def test_edge():", "    assert api.get(0) == 0"], [], start=12)
+    assert run(d) == [("AG002", "block", 12)]
+
+
+def test_renamed_test_function_same_asserts_ok():
+    d = modified("tests/test_api.py", ["def test_edge():"], ["def test_edge_zero():"], start=12)
+    assert run(d) == []
+
+
+def test_function_moved_within_file_not_deleted():
+    removed = modified("tests/test_api.py", ["def test_edge():", "    assert f(0) == 0"], [], start=5)
+    added = modified("tests/test_api.py", [], ["def test_edge():", "    assert f(0) == 0"], start=30)
+    combined = removed + added.split("\n", 3)[3]  # same file, second hunk
+    assert run(combined) == []
+
+
+def test_net_assert_loss_blocks():
+    d = modified("tests/test_api.py", ["    assert a == 1", "    assert b == 2"], ["    assert a == 1"], start=8)
+    assert run(d) == [("AG002", "block", 8)]
+
+
+def test_expected_value_changed_warns():
+    d = modified("tests/test_api.py", ["    assert total(3) == 30"], ["    assert total(3) == 31"], start=9)
+    assert run(d) == [("AG002w", "warn", 9)]
+
+
+def test_assert_loosened_to_truthy_warns():
+    d = modified("tests/test_api.py", ["    self.assertEqual(r.status, 200)"], ["    self.assertTrue(r)"], start=3)
+    assert run(d) == [("AG002w", "warn", 3)]
+
+
+def test_js_expect_removed_blocks():
+    d = modified("src/sum.test.ts", ["  expect(sum(1, 2)).toBe(3);"], [], start=4)
+    assert run(d) == [("AG002", "block", 4)]
+
+
+def test_pure_rename_of_test_file_ok():
+    text = "diff --git a/tests/test_a.py b/tests/test_b.py\nsimilarity index 100%\nrename from tests/test_a.py\nrename to tests/test_b.py\n"
+    assert run(text) == []
+
+
+def test_non_test_file_ignored():
+    assert run(modified("src/api.py", ["    assert x  # invariant"], [], start=2)) == []
