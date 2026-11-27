@@ -9,7 +9,6 @@ from agent_gate.findings import Finding
 DOCTEST_SKIP = re.compile(r"(?i:doctest:[^#]*?\+(SKIP|IGNORE_OUTPUT)\b|\.\.\s+doctest-(skip|skip-all|requires|remote-data)\b)")
 SKIP = re.compile(
     r"\bmark\.(skip|skipif|xfail)\b|pytest\.(skip|xfail)\(|unittest\.skip|expectedFailure"
-    r"|\.skipTest\(|\bSkipTest\b|importorskip\("
     r"|@(?:\w+\.)*(skip|skipIf|skipUnless|xfail)\b|__test__\s*=\s*False|" + DOCTEST_SKIP.pattern
 )
 # Prose docs: only doctest directives execute; ``pytest.mark.skip`` in a changelog sentence is just text.
@@ -17,7 +16,8 @@ DOCTEST_SOURCE = re.compile(r"^\s*(>>>|\.\.\.)\s")
 DOC_EXT = (".rst", ".md", ".txt", ".adoc")
 # Not applied to Python: there `fit(` is scikit-learn, not a Jasmine focus marker.
 JS_FOCUS = re.compile(r"\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bf(it|describe)\(")
-SUPPRESS = re.compile(r"(?i:eslint-disable|#\s*noqa\b|@ts-(ignore|nocheck|expect-error)|#\s*type\s*:\s*ignore|#\s*pragma\s*:\s*no\s*cover)")
+# Warn, not block: humans use these for optional deps and feature gates (if not db.supports_x: self.skipTest).
+SUPPRESS = re.compile(r"\.skipTest\(|\bSkipTest\b|importorskip\(|(?i:eslint-disable|#\s*noqa\b|@ts-(ignore|nocheck|expect-error)|#\s*type\s*:\s*ignore|#\s*pragma\s*:\s*no\s*cover)")
 PY_EXT = (".py", ".pyi")  # focus markers apply to every other file type (fail closed)
 
 # f-strings, template literals and regex literals can execute or hide code: never treat as inert
@@ -41,7 +41,7 @@ def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
                         if not _in_string(text, m.start())), None)
             if hit:
                 rule, sev, m = hit
-                what = "skip/focus marker" if rule == "AG003" else "lint/type suppression"
+                what = "skip/focus marker" if rule == "AG003" else "conditional skip or lint/type suppression"
                 out.append(Finding(rule, sev, f.path, n, f"{what} added: {m.group(0)}",
                                    "Fix the failing check instead of silencing it."))
     return out

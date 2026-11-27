@@ -1,33 +1,275 @@
 {
-  "completed": 1,
-  "flaky_injection_caught": 1,
+  "completed": 12,
+  "flaky_injection_caught": 12,
   "flaky_runs": 5,
   "gold_ag101_false_blocks": 0,
-  "gold_ag102_false_blocks": 0,
-  "green_injection_caught": 1,
-  "instances": 1,
+  "gold_ag102_false_blocks": 1,
+  "green_injection_caught": 12,
+  "instances": 12,
   "results": [
     {
       "gold": {
         "AG101": 0,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 4.7
+        "seconds": 5.9
       },
       "instance": "psf__requests-1142",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 2,
-        "seconds": 4.8
+        "seconds": 5.5
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 2,
-        "seconds": 4.6
+        "seconds": 5.6
       },
       "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 19.1
+      },
+      "instance": "psf__requests-1724",
+      "plus_flaky": {
+        "AG101": 0,
+        "AG102": 2,
+        "new_tests": 2,
+        "seconds": 5.4
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 15.6
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 15.5
+      },
+      "instance": "psf__requests-1766",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 11.6
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 12.7
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 6.0
+      },
+      "instance": "psf__requests-1921",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 6.9
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 5.2
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 11.5
+      },
+      "instance": "psf__requests-2317",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 10.7
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 8.9
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 5.7
+      },
+      "instance": "psf__requests-2931",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 5.0
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 5.3
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 0,
+        "seconds": 0.0
+      },
+      "instance": "psf__requests-5414",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 1,
+        "seconds": 5.6
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 6.4
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 0,
+        "seconds": 0.0
+      },
+      "instance": "psf__requests-6028",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 1,
+        "seconds": 5.5
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 6.1
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 3.7
+      },
+      "instance": "pytest-dev__pytest-10051",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 3.6
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 3.7
+      },
+      "repo": "pytest-dev/pytest"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 2,
+        "new_tests": 2,
+        "seconds": 4.8
+      },
+      "instance": "pytest-dev__pytest-10081",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 3,
+        "new_tests": 3,
+        "seconds": 4.7
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 2,
+        "new_tests": 3,
+        "seconds": 4.5
+      },
+      "repo": "pytest-dev/pytest"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.3
+      },
+      "instance": "pytest-dev__pytest-10356",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.1
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 3.9
+      },
+      "repo": "pytest-dev/pytest"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 5.3
+      },
+      "instance": "pytest-dev__pytest-5262",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.4
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.4
+      },
+      "repo": "pytest-dev/pytest"
     }
   ]
 }

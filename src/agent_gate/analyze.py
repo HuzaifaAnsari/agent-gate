@@ -26,8 +26,14 @@ def analyze(diff_text: str, config: Config, source: FileSource | None = None,
     )
     if registry is not None:
         found += check_dependencies(files, config, source, registry, now or datetime.now(timezone.utc))
-    allowed = [f for f in found if not matches(f.path, config.allow_paths)]  # maintainer exemptions, base config only
-    return apply_severity(allowed, config)
+    return apply_severity([f for f in found if not _exempt(f, files, config)], config)
+
+
+def _exempt(finding: Finding, files: list, config: Config) -> bool:
+    """allow_paths (base config only) exempts a finding when EVERY path its file touches is allowed:
+    renaming tests/test_x.py into an allowed directory must not exempt the move."""
+    sides = {p for f in files if finding.path in (f.path, f.old_path) for p in (f.path, f.old_path) if p} or {finding.path}
+    return all(matches(p, config.allow_paths) for p in sides)
 
 
 def apply_severity(findings: list[Finding], config: Config) -> list[Finding]:

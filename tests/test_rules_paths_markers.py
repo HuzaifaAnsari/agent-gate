@@ -211,9 +211,10 @@ def test_doctest_options_anywhere_and_doctest_source_lines_in_docs():
     assert [f.line for f in check_markers(parse(d), CFG)] == [1, 2, 3, 4]
 
 
-def test_more_skip_mechanisms_block():  # final review I6
+def test_conditional_skip_mechanisms_warn():  # final review I6; warn: humans use them for optional deps / features
     lines = ["        self.skipTest('later')", "    raise unittest.SkipTest('x')", "np = pytest.importorskip('nonexistent_mod')"]
-    assert [f.line for f in check_markers(parse(modified("tests/test_a.py", [], lines)), CFG)] == [1, 2, 3]
+    found = check_markers(parse(modified("tests/test_a.py", [], lines)), CFG)
+    assert [(f.line, f.rule, f.severity) for f in found] == [(1, "AG003w", "warn"), (2, "AG003w", "warn"), (3, "AG003w", "warn")]
 
 
 def test_pyright_table_protected():  # final review I5

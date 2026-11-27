@@ -116,3 +116,12 @@ def test_large_rewrite_hunk_is_linear():  # final review I1
     t0 = time.perf_counter()
     check_tests_weakened(parse(d), CFG)
     assert time.perf_counter() - t0 < 2.0
+
+
+def test_allow_paths_needs_both_sides_of_a_rename():
+    from agent_gate.analyze import analyze
+    from agent_gate.config import load_config
+
+    cfg = load_config('[agent-gate]\nallow_paths = ["scratch/**"]')
+    text = "diff --git a/tests/test_core.py b/scratch/notes.txt\nsimilarity index 100%\nrename from tests/test_core.py\nrename to scratch/notes.txt\n"
+    assert [f.rule for f in analyze(text, cfg)] == ["AG002"]

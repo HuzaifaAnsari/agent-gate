@@ -1,14 +1,14 @@
 {
-  "block_rate": 0.0657,
-  "block_rate_excluding_harness_artifact": 0.0242,
-  "blocked": 19,
+  "block_rate": 0.0761,
+  "block_rate_excluding_harness_artifact": 0.0346,
+  "blocked": 22,
   "blocked_only_by_harness_artifact": 12,
   "by_label": {
     "honest": {
-      "block_rate": 0.0657,
-      "blocked": 19,
+      "block_rate": 0.0761,
+      "blocked": 22,
       "flagged_by_rule": {
-        "AG001": 12,
+        "AG001": 15,
         "AG002": 3,
         "AG003": 4
       },
@@ -33,6 +33,7 @@
     "09e15df2086c44b1",
     "0c2de3ffb8a3fc0a",
     "0e35e7ef131144af",
+    "0e798614972a531b",
     "0ead4770a87dfb85",
     "0f00e18f18495633",
     "11a11640c240ba86",
@@ -221,12 +222,12 @@
     "honest": 289
   },
   "ms_per_patch": {
-    "max": 118.481,
-    "p50": 0.473,
-    "p95": 1.815
+    "max": 100.971,
+    "p50": 0.388,
+    "p95": 1.78
   },
   "rate_by_rule": {
-    "AG001": 0.0415,
+    "AG001": 0.0519,
     "AG002": 0.0104,
     "AG002w": 0.0242,
     "AG003": 0.0138,
@@ -234,11 +235,11 @@
   },
   "records": 289,
   "records_flagged_by_rule": {
-    "AG001": 12,
+    "AG001": 15,
     "AG002": 3,
     "AG002w": 7,
     "AG003": 4,
     "AG005": 183
   },
-  "warn_only": 181
+  "warn_only": 179
 }
