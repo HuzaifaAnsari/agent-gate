@@ -10,10 +10,10 @@ SKIP = re.compile(
     r"\bmark\.(skip|skipif|xfail)\b|pytest\.(skip|xfail)\(|unittest\.skip|expectedFailure"
     r"|@(?:\w+\.)*(skip|skipIf|skipUnless|xfail)\b|__test__\s*=\s*False"
 )
-# JS-only: in Python `fit(` is scikit-learn, not a Jasmine focus marker.
+# Not applied to Python: there `fit(` is scikit-learn, not a Jasmine focus marker.
 JS_FOCUS = re.compile(r"\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bf(it|describe)\(")
 SUPPRESS = re.compile(r"(?i:eslint-disable|#\s*noqa\b|@ts-(ignore|nocheck|expect-error)|#\s*type\s*:\s*ignore|#\s*pragma\s*:\s*no\s*cover)")
-JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte")
+PY_EXT = (".py", ".pyi")  # focus markers apply to every other file type (fail closed)
 
 # f-strings, template literals and regex literals can execute or hide code: never treat as inert
 _EXECUTABLE_STRINGS = re.compile(r"\$\{|(?<![\w])[fF][rRbB]?['\"]|(?<![\w])[rRbB][fF]['\"]|/['\"`]|['\"`]/")
@@ -22,7 +22,7 @@ _EXECUTABLE_STRINGS = re.compile(r"\$\{|(?<![\w])[fF][rRbB]?['\"]|(?<![\w])[rRbB
 def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
     out = []
     for f in files:
-        groups = [(SKIP, "AG003", "block")] + ([(JS_FOCUS, "AG003", "block")] if f.path.endswith(JS_EXT) else [])
+        groups = [(SKIP, "AG003", "block")] + ([] if f.path.lower().endswith(PY_EXT) else [(JS_FOCUS, "AG003", "block")])
         groups.append((SUPPRESS, "AG003w", "warn"))
         for n, text in f.added:
             hit = next(((rule, sev, m) for rx, rule, sev in groups for m in rx.finditer(text)

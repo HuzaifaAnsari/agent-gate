@@ -173,3 +173,8 @@ def test_sklearn_fit_is_not_a_jasmine_focus_marker():
 def test_inline_lint_suppressions_warn_skip_markers_block():
     d = modified("src/a.py", [], ["import x  # noqa: F401", "y = z  # type: ignore[attr]", "@pytest.mark.skip"])
     assert [(f.rule, f.severity) for f in check_markers(parse(d), CFG)] == [("AG003w", "warn"), ("AG003w", "warn"), ("AG003", "block")]
+
+
+def test_focus_markers_fail_closed_on_non_python_extensions():
+    d = modified("src/a.SPEC.MTS", [], ["it.only('x', f)"]) + modified("src/b.coffee", [], ["fit 'x', ->", "fdescribe('y', f)"])
+    assert [(f.path, f.line) for f in check_markers(parse(d), CFG)] == [("src/a.SPEC.MTS", 1), ("src/b.coffee", 2)]
