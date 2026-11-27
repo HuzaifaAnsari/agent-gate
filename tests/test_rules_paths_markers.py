@@ -134,3 +134,9 @@ def test_reproduce_script_warns_not_blocks():
 def test_tests_dir_new_test_file_not_scratch():
     files = parse(new_file("tests/test_bug.py", ["def test_b(): pass"]))
     assert check_scratch(files, CFG) == []
+
+
+def test_marker_inside_string_literal_is_inert():
+    lines = ['    d = modified("t.py", [], ["@pytest.mark.skip"])', "    msg = 'use # noqa sparingly'", 'x = "a"; pytest.skip("now")']
+    found = check_markers(parse(modified("tests/test_meta.py", [], lines)), CFG)
+    assert [f.line for f in found] == [3]

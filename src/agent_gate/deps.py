@@ -3,6 +3,7 @@
 import json
 import posixpath
 import re
+import shlex
 import tomllib
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,7 +23,8 @@ _PKG_META_KEYS = frozenset({"name", "version", "description", "main", "module", 
                             "author", "private", "type", "homepage", "packageManager", "node", "npm", "yarn", "pnpm", "bin"})
 _PKG_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
 _HARMLESS_OPTS = frozenset({"--hash", "--pre", "--no-binary", "--only-binary", "--prefer-binary", "--require-hashes"})
-_NPM_REGISTRY_SPEC = re.compile(r"^[\w.\-^~<>=*|\s]+$")
+_FLAG_OPTS = frozenset({"--pre", "--require-hashes", "--prefer-binary"})
+_NPM_REGISTRY_SPEC = re.compile(r"^(?!\.)[\w^~<>=*][\w.\-^~<>=*|\s]*$")  # semver range or dist-tag; "." starts a file spec
 _REQ_GLOBS = ("**/requirements*.txt", "**/requirements/*.txt", "**/requirements*.in")
 
 
@@ -110,15 +112,30 @@ def _req(raw: str) -> tuple[str | None, Literal["registry", "unverifiable"]]:
 
 
 def _req_option(text: str) -> tuple[str | None, Literal["registry", "unverifiable"]]:
-    """Fail closed: only known-harmless options and in-repo requirement includes are ignored."""
-    opt = text.split("=", 1)[0].split(None, 1)[0]
-    if opt in _HARMLESS_OPTS:
-        return None, "registry"
-    if opt in ("-r", "-c", "--requirement", "--constraint"):
-        target = text[len(opt):].lstrip(" =")
-        local = target and "://" not in target and not target.startswith(("/", "\\")) and ".." not in target.replace("\\", "/").split("/")
-        return (None, "registry") if local and matches(target, _REQ_GLOBS) else (text, "unverifiable")
-    return text, "unverifiable"  # -i/--index-url/-f/--find-links/-e/--trusted-host and anything unknown
+    """Fail closed: every option on the line must be harmless; includes must be in-repo requirement files."""
+    try:
+        tokens = shlex.split(text)
+    except ValueError:
+        return text, "unverifiable"
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        name = tok.split("=", 1)[0]
+        if name in ("-r", "-c", "--requirement", "--constraint"):
+            target = tok.split("=", 1)[1] if "=" in tok else (tokens[i + 1] if i + 1 < len(tokens) else "")
+            if not _local_requirements(target):
+                return text, "unverifiable"
+            i += 1 if "=" in tok else 2
+        elif name in _HARMLESS_OPTS:
+            i += 1 if "=" in tok or name in _FLAG_OPTS else 2
+        else:
+            return text, "unverifiable"  # -i/--index-url/-f/--find-links/-e/--trusted-host and anything unknown
+    return None, "registry"
+
+
+def _local_requirements(target: str) -> bool:
+    parts = target.replace("\\", "/").split("/")
+    return bool(target) and "://" not in target and not target.startswith(("/", "\\")) and ".." not in parts and matches(target, _REQ_GLOBS)
 
 
 def _from_pyproject(f: FileDiff, source: FileSource | None) -> list[Dep]:

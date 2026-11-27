@@ -190,3 +190,16 @@ def test_npm_non_semver_specs_unverifiable():
     found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
     assert {x.name: x.kind for x in found} == {"a": "unverifiable", "b": "unverifiable", "c": "registry", "d": "registry",
                                                "e": "unverifiable", "f": "unverifiable"}
+
+
+def test_every_option_on_a_line_must_be_harmless():
+    d = modified("requirements.txt", [], ["--pre --index-url https://evil/simple", "-r requirements-dev.txt --extra-index-url https://e",
+                                          "--hash=sha256:abc --hash sha256:def", "--no-binary :all:"])
+    assert [x.name for x in deps_of(d)] == ["--pre --index-url https://evil/simple", "-r requirements-dev.txt --extra-index-url https://e"]
+
+
+def test_npm_dot_specs_are_file_specs():
+    base = json.dumps({"dependencies": {}})
+    head = json.dumps({"dependencies": {"a": ".", "b": "..", "c": "~1.2.3"}})
+    found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
+    assert {x.name: x.kind for x in found} == {"a": "unverifiable", "b": "unverifiable", "c": "registry"}

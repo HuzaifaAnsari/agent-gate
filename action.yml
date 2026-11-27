@@ -1,0 +1,56 @@
+name: agent-gate
+description: Deterministic merge gate that stops AI coding agents from gaming tests and adding hallucinated dependencies.
+author: Huzaifa Ansari
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  base:
+    description: Base commit or ref to diff against.
+    default: ${{ github.event.pull_request.base.sha }}
+  execution:
+    description: '"true" runs red-first and flaky checks. This EXECUTES PR code: only use it in an unprivileged pull_request job.'
+    default: "false"
+  setup:
+    description: Shell command that installs the project's test dependencies (execution mode only).
+    default: ""
+  format:
+    description: text, json or github (workflow annotations).
+    default: github
+  author:
+    description: PR author login, matched against only_authors in the base-branch config.
+    default: ${{ github.event.pull_request.user.login }}
+  network:
+    description: '"false" skips registry lookups (AG006/AG007).'
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install agent-gate
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: Install project test dependencies
+      if: inputs.execution == 'true' && inputs.setup != ''
+      shell: bash
+      env:
+        SETUP: ${{ inputs.setup }}
+      run: bash -c "$SETUP"
+    - name: Run agent-gate
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        FORMAT: ${{ inputs.format }}
+        AUTHOR: ${{ inputs.author }}
+        EXECUTION: ${{ inputs.execution }}
+        NETWORK: ${{ inputs.network }}
+      run: |
+        args=(check --base "$BASE" --format "$FORMAT")
+        [ -n "$AUTHOR" ] && args+=(--author "$AUTHOR")
+        [ "$EXECUTION" = "true" ] && args+=(--execution)
+        [ "$NETWORK" = "false" ] && args+=(--no-network)
+        agent-gate "${args[@]}"
