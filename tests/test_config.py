@@ -1,0 +1,51 @@
+import pytest
+
+from agent_gate.config import Config, load_config, matches
+
+
+def test_defaults_when_none():
+    cfg = load_config(None)
+    assert isinstance(cfg, Config)
+    assert ".github/workflows/**" in cfg.protected
+    assert cfg.min_package_age_days == 14
+    assert cfg.flaky_runs == 5
+    assert cfg.allow_paths == ()
+
+
+def test_override_and_extend():
+    cfg = load_config(
+        """
+[agent-gate]
+extend_protected = ["deploy/**"]
+allow_paths = [".github/workflows/release.yml"]
+min_package_age_days = 30
+only_authors = ["*[bot]"]
+[agent-gate.severity]
+AG005 = "block"
+"""
+    )
+    assert "deploy/**" in cfg.protected and ".github/workflows/**" in cfg.protected
+    assert cfg.allow_paths == (".github/workflows/release.yml",)
+    assert cfg.min_package_age_days == 30
+    assert cfg.only_authors == ("*[bot]",)
+    assert cfg.severity == {"AG005": "block"}
+    assert load_config('[agent-gate]\nprotected = ["x/**"]').protected == ("x/**",)
+
+
+def test_invalid_severity_raises_valueerror():
+    with pytest.raises(ValueError, match="AG005"):
+        load_config('[agent-gate.severity]\nAG005 = "loud"')
+
+
+def test_unknown_key_raises_valueerror():
+    with pytest.raises(ValueError, match="flakey_runs"):
+        load_config("[agent-gate]\nflakey_runs = 3")
+
+
+def test_matches_root_and_nested():
+    assert matches("tests/test_a.py", ("**/test_*.py",))
+    assert matches("test_a.py", ("**/test_*.py",))
+    assert matches("pkg/sub/tests/helpers.py", ("**/tests/**/*.py",))
+    assert matches(".github/workflows/ci.yml", (".github/workflows/**",))
+    assert not matches("src/contest.py", ("**/test_*.py",))
+    assert matches("src\\tests\\test_w.py", ("**/test_*.py",))
