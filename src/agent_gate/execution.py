@@ -43,10 +43,16 @@ def _ids(text: str, path: str) -> list[str]:
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
             out.append(f"{path}::{node.name}")
-        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+        elif isinstance(node, ast.ClassDef) and (node.name.startswith("Test") or _is_testcase(node)):
             out += [f"{path}::{node.name}::{m.name}" for m in node.body
                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
     return out
+
+
+def _is_testcase(node: ast.ClassDef) -> bool:
+    """pytest collects unittest.TestCase subclasses whatever their name (Django, requests style)."""
+    names = [b.attr if isinstance(b, ast.Attribute) else getattr(b, "id", "") for b in node.bases]
+    return any(n.endswith("TestCase") for n in names)
 
 
 class LocalRunner:

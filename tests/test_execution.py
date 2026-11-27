@@ -87,3 +87,10 @@ def test_junit_with_doctype_is_rejected_as_error(tmp_path):
     xml = tmp_path / "j.xml"
     xml.write_text('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><testsuite><testcase classname="tests.test_a" name="test_a"/></testsuite>')
     assert parse_junit(xml, ["tests/test_a.py::test_a"], 0) == {"tests/test_a.py::test_a": "error"}
+
+
+def test_new_test_ids_include_unittest_testcase_subclasses():
+    from agent_gate.execution import _ids
+
+    src = "import unittest\n\nclass RequestsTestCase(unittest.TestCase):\n    def test_new(self):\n        pass\n\n    def helper(self):\n        pass\n\nclass Helper:\n    def test_not_collected(self):\n        pass\n"
+    assert _ids(src, "test_requests.py") == ["test_requests.py::RequestsTestCase::test_new"]
