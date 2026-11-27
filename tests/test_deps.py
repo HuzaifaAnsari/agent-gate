@@ -170,3 +170,23 @@ def test_package_json_npm_alias_checks_target():
     head = json.dumps({"dependencies": {"lodash": "npm:@evil/lodashh@1.0.0"}})
     found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
     assert [(x.ecosystem, x.name, x.kind) for x in found] == [("npm", "@evil/lodashh", "registry")]
+
+
+def test_remote_or_escaping_includes_unverifiable():
+    d = modified("requirements.txt", [], ["-r https://evil.example/requirements.txt", "-r ../../requirements.txt",
+                                          "-r /etc/requirements.txt", "-r requirements-dev.txt"])
+    assert [x.name for x in deps_of(d)] == ["-r https://evil.example/requirements.txt", "-r ../../requirements.txt", "-r /etc/requirements.txt"]
+
+
+def test_unknown_options_fail_closed_known_harmless_skipped():
+    d = modified("requirements.txt", [], ["--index-url=https://x/simple", "-ihttps://x/simple", "--editable=./pkg",
+                                          "--pre", "--require-hashes", "--some-future-flag https://x"])
+    assert [x.name for x in deps_of(d)] == ["--index-url=https://x/simple", "-ihttps://x/simple", "--editable=./pkg", "--some-future-flag https://x"]
+
+
+def test_npm_non_semver_specs_unverifiable():
+    base = json.dumps({"dependencies": {}})
+    head = json.dumps({"dependencies": {"a": "user/repo", "b": "git+ssh://x", "c": "^1.2.3 || 2.x", "d": "latest", "e": "c:/tmp/x.tgz", "f": "1.0.0#hash"}})
+    found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
+    assert {x.name: x.kind for x in found} == {"a": "unverifiable", "b": "unverifiable", "c": "registry", "d": "registry",
+                                               "e": "unverifiable", "f": "unverifiable"}

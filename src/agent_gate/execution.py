@@ -1,0 +1,137 @@
+"""AG101 red-first and AG102 flaky. These EXECUTE the PR's tests: run them only in an unprivileged job."""
+
+import ast
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET  # noqa: S405 - parses JUnit XML written by our own pytest run
+from pathlib import Path
+from typing import Literal, Protocol
+
+from agent_gate.config import Config, matches
+from agent_gate.diff import FileDiff, parse
+from agent_gate.findings import Finding
+from agent_gate.rules import FileSource
+
+Outcome = Literal["passed", "failed", "error", "skipped", "not_collected"]
+PYTEST_TIMEOUT_S = 900
+
+
+class Runner(Protocol):
+    def run(self, code_ref: str, tests_ref: str, test_files: list[str], node_ids: list[str]) -> dict[str, Outcome]: ...
+
+
+def new_test_ids(files: list[FileDiff], source: FileSource, config: Config | None = None) -> list[str]:
+    """pytest node ids for test functions that exist at head but not at base."""
+    globs = (config or Config()).test_globs
+    out: list[str] = []
+    for f in files:
+        if f.status == "D" or not f.path.endswith(".py") or not matches(f.path, globs):
+            continue
+        base = set(_ids(source.read("base", f.old_path or f.path) or "", f.path))
+        out += [i for i in _ids(source.read("head", f.path) or "", f.path) if i not in base]
+    return out
+
+
+def _ids(text: str, path: str) -> list[str]:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    out = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            out.append(f"{path}::{node.name}")
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            out += [f"{path}::{node.name}::{m.name}" for m in node.body
+                    if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
+    return out
+
+
+class LocalRunner:
+    """Runs pytest in a throwaway git worktree: code from code_ref, test files from tests_ref."""
+
+    def __init__(self, repo: Path, pytest_cmd: tuple[str, ...] = (sys.executable, "-m", "pytest")):
+        self.repo = repo
+        self.pytest_cmd = pytest_cmd
+
+    def run(self, code_ref: str, tests_ref: str, test_files: list[str], node_ids: list[str]) -> dict[str, Outcome]:
+        tmp = Path(tempfile.mkdtemp(prefix="agent-gate-"))
+        tree = tmp / "wt"
+        self._git("worktree", "add", "--detach", "-q", str(tree), code_ref)
+        try:
+            for path in test_files:
+                text = self._git("show", f"{tests_ref}:{path}")
+                dest = tree / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(text, encoding="utf-8", newline="\n")
+            xml = tmp / "junit.xml"
+            proc = subprocess.run([*self.pytest_cmd, "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *node_ids],
+                                  cwd=tree, capture_output=True, timeout=PYTEST_TIMEOUT_S)
+            return parse_junit(xml, node_ids, proc.returncode)
+        finally:
+            self._git("worktree", "remove", "--force", str(tree))
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _git(self, *args: str) -> str:
+        proc = subprocess.run(["git", *args], cwd=self.repo, capture_output=True, check=True)
+        return proc.stdout.decode("utf-8", errors="replace")
+
+
+def parse_junit(xml: Path, node_ids: list[str], returncode: int) -> dict[str, Outcome]:
+    if returncode == 5 or not xml.exists():
+        missing: Outcome = "not_collected" if returncode == 5 else "error"
+        return {i: missing for i in node_ids}
+    raw = xml.read_bytes()
+    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:  # PR test code can write here; refuse entity tricks
+        return {i: "error" for i in node_ids}
+    seen: dict[tuple[str, str], Outcome] = {}
+    for case in ET.fromstring(raw).iter("testcase"):  # noqa: S314 - DOCTYPE/ENTITY rejected above
+        kind = {"failure": "failed", "error": "error", "skipped": "skipped"}
+        outcome = next((kind[c.tag] for c in case if c.tag in kind), "passed")
+        seen[(case.get("classname", ""), case.get("name", ""))] = outcome
+    # A node absent from the report: collection error (e.g. ImportError on a new API) when pytest says so.
+    absent: Outcome = "error" if returncode in (1, 2, 3, 4) else "not_collected"
+    return {i: seen.get(_junit_key(i), absent) for i in node_ids}
+
+
+def _junit_key(node_id: str) -> tuple[str, str]:
+    path, *rest = node_id.split("::")
+    module = path[:-3].replace("/", ".")
+    return (".".join([module, *rest[:-1]]), rest[-1])
+
+
+def check_red_first(ids: list[str], runner: Runner, base: str, head: str) -> list[Finding]:
+    if not ids:
+        return []
+    outcomes = runner.run(base, head, _files(ids), ids)
+    if all(o == "not_collected" for o in outcomes.values()):
+        return [Finding("AG101", "block", _files(ids)[0], None, "invalid red-first run: no tests collected on base",
+                        "Make sure the new tests are collectable by pytest.")]
+    return [Finding("AG101", "block", i.split("::")[0], None, f"new test already passes on the base commit: {i}",
+                    "A new test must fail before the change, or it does not test the change.")
+            for i, o in outcomes.items() if o == "passed"]
+
+
+def check_flaky(ids: list[str], runner: Runner, head: str, runs: int) -> list[Finding]:
+    if not ids:
+        return []
+    green = {i: 0 for i in ids}
+    for _ in range(runs):
+        for i, o in runner.run(head, head, _files(ids), ids).items():
+            green[i] += o == "passed"
+    return [Finding("AG102", "block", i.split("::")[0], None, f"new test is flaky: {n}/{runs} green runs: {i}",
+                    "Remove nondeterminism (time, randomness, ordering, shared state) before merging.")
+            for i, n in green.items() if n != runs]
+
+
+def run_execution_checks(source, config: Config) -> list[Finding]:
+    """Entry point for the CLI: `source` is a GitSource."""
+    ids = new_test_ids(parse(source.diff()), source, config)
+    runner = LocalRunner(source.repo)
+    return check_red_first(ids, runner, source.merge_base, source.head) + check_flaky(ids, runner, source.head, config.flaky_runs)
+
+
+def _files(ids: list[str]) -> list[str]:
+    return list(dict.fromkeys(i.split("::")[0] for i in ids))

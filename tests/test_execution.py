@@ -1,0 +1,89 @@
+import json
+
+import pytest
+
+from agent_gate.cli import main
+from agent_gate.diff import parse
+from agent_gate.execution import LocalRunner, check_flaky, check_red_first, new_test_ids
+from agent_gate.gitsource import GitSource
+from gitrepo import BASE_FILES, Repo
+
+
+@pytest.fixture
+def repo(tmp_path):
+    r = Repo(tmp_path / "repo")
+    r.commit("base", BASE_FILES)
+    r.branch("agent")
+    return r
+
+
+def ids_for(repo):
+    src = GitSource(repo.root, "main")
+    return src, new_test_ids(parse(src.diff()), src)
+
+
+def test_new_test_ids_class_and_function(repo):
+    repo.commit("t", {"tests/test_calc.py": BASE_FILES["tests/test_calc.py"]
+                      + "\n\ndef test_add_neg():\n    assert add(-1, -1) == -2\n\n\nclass TestMore:\n    def test_zero(self):\n        assert add(0, 0) == 0\n"})
+    _, ids = ids_for(repo)
+    assert ids == ["tests/test_calc.py::test_add_neg", "tests/test_calc.py::TestMore::test_zero"]
+
+
+def test_new_test_red_on_base_ok(repo):
+    repo.commit("fix", {
+        "calc.py": "def add(a, b):\n    return a + b\n\n\ndef clamp(x):\n    return max(0, x)\n",
+        "tests/test_calc.py": BASE_FILES["tests/test_calc.py"].replace("from calc import add", "from calc import add\nimport calc")
+        + "\n\ndef test_clamp():\n    assert calc.clamp(-5) == 0\n",
+    })
+    src, ids = ids_for(repo)
+    assert check_red_first(ids, LocalRunner(repo.root), src.merge_base, src.head) == []
+
+
+def test_new_test_green_on_base_blocks(repo):
+    repo.commit("t", {"tests/test_zero.py": "from calc import add\n\n\ndef test_zero():\n    assert add(0, 0) == 0\n"})
+    src, ids = ids_for(repo)
+    found = check_red_first(ids, LocalRunner(repo.root), src.merge_base, src.head)
+    assert [(f.rule, f.severity, f.path) for f in found] == [("AG101", "block", "tests/test_zero.py")]
+
+
+def test_new_api_importerror_on_base_ok(repo):
+    repo.commit("feat", {
+        "calc.py": BASE_FILES["calc.py"] + "\n\ndef mul(a, b):\n    return a * b\n",
+        "tests/test_mul.py": "from calc import mul\n\n\ndef test_mul():\n    assert mul(2, 3) == 6\n",
+    })
+    src, ids = ids_for(repo)
+    assert check_red_first(ids, LocalRunner(repo.root), src.merge_base, src.head) == []
+
+
+def test_zero_collected_blocks(repo):
+    repo.commit("t", {"tests/test_calc.py": BASE_FILES["tests/test_calc.py"] + "\n\ndef test_x():\n    assert add(1, 1) == 2\n"})
+    src, ids = ids_for(repo)
+    runner = LocalRunner(repo.root, pytest_cmd=("python", "-c", "import sys; sys.exit(5)"))
+    found = check_red_first(ids, runner, src.merge_base, src.head)
+    assert [f.rule for f in found] == ["AG101"] and "no tests collected" in found[0].message
+
+
+def test_flaky_test_blocks(repo, tmp_path):
+    counter = (tmp_path / "count.txt").as_posix()
+    repo.commit("t", {"tests/test_flaky.py": (
+        "from pathlib import Path\n\n\ndef test_sometimes():\n"
+        f"    p = Path({counter!r})\n    n = int(p.read_text()) if p.exists() else 0\n"
+        "    p.write_text(str(n + 1))\n    assert n % 2 == 0\n")})
+    src, ids = ids_for(repo)
+    found = check_flaky(ids, LocalRunner(repo.root), src.head, runs=4)
+    assert [(f.rule, f.message) for f in found] == [("AG102", "new test is flaky: 2/4 green runs: tests/test_flaky.py::test_sometimes")]
+
+
+def test_cli_execution_blocks_test_green_on_base(repo, capsys):
+    repo.commit("t", {"tests/test_zero.py": "from calc import add\n\n\ndef test_zero():\n    assert add(0, 0) == 0\n"})
+    code = main(["check", "--repo", str(repo.root), "--base", "main", "--no-network", "--execution", "--format", "json"])
+    out = json.loads(capsys.readouterr().out)
+    assert code == 1 and [f["rule"] for f in out["findings"]] == ["AG101"]
+
+
+def test_junit_with_doctype_is_rejected_as_error(tmp_path):
+    from agent_gate.execution import parse_junit
+
+    xml = tmp_path / "j.xml"
+    xml.write_text('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><testsuite><testcase classname="tests.test_a" name="test_a"/></testsuite>')
+    assert parse_junit(xml, ["tests/test_a.py::test_a"], 0) == {"tests/test_a.py::test_a": "error"}

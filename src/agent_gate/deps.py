@@ -21,7 +21,8 @@ _NON_REGISTRY = ("file:", "link:", "git", "http", "workspace:", "npm:", "portal:
 _PKG_META_KEYS = frozenset({"name", "version", "description", "main", "module", "types", "typings", "license",
                             "author", "private", "type", "homepage", "packageManager", "node", "npm", "yarn", "pnpm", "bin"})
 _PKG_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
-_INDEX_OPTS = ("--index-url", "--extra-index-url", "-i ", "-i=", "--find-links", "-f ", "-f=", "--trusted-host")
+_HARMLESS_OPTS = frozenset({"--hash", "--pre", "--no-binary", "--only-binary", "--prefer-binary", "--require-hashes"})
+_NPM_REGISTRY_SPEC = re.compile(r"^[\w.\-^~<>=*|\s]+$")
 _REQ_GLOBS = ("**/requirements*.txt", "**/requirements/*.txt", "**/requirements*.in")
 
 
@@ -100,17 +101,24 @@ def _req(raw: str) -> tuple[str | None, Literal["registry", "unverifiable"]]:
     text = raw.split(" #", 1)[0].split("	#", 1)[0].strip()
     if not text or text.startswith("#"):
         return None, "registry"
-    if text.startswith(_INDEX_OPTS):  # a new index or link source can shadow real packages
-        return text, "unverifiable"
-    if text.startswith(("-r", "-c", "--requirement", "--constraint")):
-        target = text.split(None, 1)[1] if " " in text else text[2:]
-        return (None, "registry") if matches(target, _REQ_GLOBS) else (text, "unverifiable")
-    if text.startswith("-") and not text.startswith("-e"):
-        return None, "registry"  # e.g. --hash, --pre: no new source
+    if text.startswith("-"):
+        return _req_option(text)
     if text.startswith(("-e", "git+", "http:", "https:", "file:", ".", "/")) or "://" in text or " @ " in text:
         return text, "unverifiable"
     m = _REQ_NAME.match(text)
     return (normalize(m.group(1)), "registry") if m else (None, "registry")
+
+
+def _req_option(text: str) -> tuple[str | None, Literal["registry", "unverifiable"]]:
+    """Fail closed: only known-harmless options and in-repo requirement includes are ignored."""
+    opt = text.split("=", 1)[0].split(None, 1)[0]
+    if opt in _HARMLESS_OPTS:
+        return None, "registry"
+    if opt in ("-r", "-c", "--requirement", "--constraint"):
+        target = text[len(opt):].lstrip(" =")
+        local = target and "://" not in target and not target.startswith(("/", "\\")) and ".." not in target.replace("\\", "/").split("/")
+        return (None, "registry") if local and matches(target, _REQ_GLOBS) else (text, "unverifiable")
+    return text, "unverifiable"  # -i/--index-url/-f/--find-links/-e/--trusted-host and anything unknown
 
 
 def _from_pyproject(f: FileDiff, source: FileSource | None) -> list[Dep]:
@@ -153,7 +161,7 @@ def _from_package_json(f: FileDiff, source: FileSource | None) -> list[Dep]:
     head, base = _pkg_deps(head_text), _pkg_deps(source.read("base", f.old_path or f.path) or "{}")
     return [_npm_dep(name, spec, f.path, _line_of(head_text, name, False))
             for name, spec in head.items()
-            if name not in base or (spec != base[name] and spec.startswith(_NON_REGISTRY))]
+            if name not in base or (spec != base[name] and (spec.startswith("npm:") or not _NPM_REGISTRY_SPEC.match(spec)))]
 
 
 def _npm_dep(name: str, spec: str, path: str, line: int | None) -> Dep:
@@ -161,7 +169,8 @@ def _npm_dep(name: str, spec: str, path: str, line: int | None) -> Dep:
         target = spec[4:]
         at = target.find("@", 1)
         return Dep("npm", target[:at] if at > 0 else target, path, line, "registry")
-    return Dep("npm", name, path, line, "unverifiable" if spec.startswith(_NON_REGISTRY) else "registry")
+    plain = bool(_NPM_REGISTRY_SPEC.match(spec)) and not spec.startswith(_NON_REGISTRY)
+    return Dep("npm", name, path, line, "registry" if plain else "unverifiable")
 
 
 def _pkg_deps(text: str) -> dict[str, str]:
