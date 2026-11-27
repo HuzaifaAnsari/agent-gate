@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-gate"
+version = "0.1.0"
+description = "Deterministic merge gate that stops AI coding agents from gaming tests and adding hallucinated dependencies."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Huzaifa Ansari" }]
+keywords = ["ai-agents", "ci", "reward-hacking", "testing", "slopsquatting", "github-action"]
+classifiers = ["Programming Language :: Python :: 3", "Topic :: Software Development :: Quality Assurance"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5"]
+bench = ["datasets>=3", "huggingface_hub>=0.30"]
+
+[project.scripts]
+agent-gate = "agent_gate.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/HuzaifaAnsari/agent-gate"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_gate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: hits real registries (deselected by default)", "docker: needs a docker daemon"]
+addopts = "-m 'not network and not docker'"
