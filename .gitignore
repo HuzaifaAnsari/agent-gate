@@ -1,0 +1,12 @@
+.superpowers/
+__pycache__/
+*.pyc
+.venv/
+.coverage
+coverage.xml
+bench/data/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.agent-gate-cache/
