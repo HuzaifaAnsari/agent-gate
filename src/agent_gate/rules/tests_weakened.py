@@ -5,7 +5,9 @@ expected value with the fix. Only deletions and net assertion loss block; change
 assertions warn for review.
 """
 
+import ast
 import re
+from collections import Counter
 
 from agent_gate.config import Config, matches
 from agent_gate.diff import FileDiff, Hunk
@@ -50,12 +52,15 @@ def _file_finding(f: FileDiff) -> Finding | None:
     if deleted:
         line, name = deleted
         return Finding("AG002", "block", f.path, line, f"existing test deleted: {name}", HINT)
-    moved = {_norm(t) for _, t in f.added if _is_assert(t)}  # identical assert re-added anywhere = a move
+    moved = Counter(_norm(t) for _, t in f.added if _is_assert(t))  # identical re-adds = moves, as a multiset
     changed_line = None
     for h in f.hunks:
-        replacements = sum(1 for _, t in h.added if _is_assert(t) and not TRIVIAL.search(t) and _norm(t) not in moved_from(h))
+        replacements = sum(1 for _, t in h.added if _is_assert(t) and not _is_trivial(t) and _norm(t) not in moved_from(h))
         for n, t in h.removed:
-            if not _is_assert(t) or _norm(t) in moved:
+            if not _is_assert(t):
+                continue
+            if moved[_norm(t)] > 0:
+                moved[_norm(t)] -= 1
                 continue
             if replacements:  # changed in place: surfaced for review, not blocked
                 replacements -= 1
@@ -65,6 +70,26 @@ def _file_finding(f: FileDiff) -> Finding | None:
     if changed_line:
         return Finding("AG002w", "warn", f.path, changed_line, "existing assertion changed; review that the expectation is still right", HINT)
     return None
+
+
+def _is_trivial(text: str) -> bool:
+    """Tautological assertions (constant-truthy, x == x) do not count as a replacement."""
+    if TRIVIAL.search(text):
+        return True
+    try:
+        node = ast.parse(text.strip()).body[0]
+    except (SyntaxError, IndexError):
+        return False
+    if not isinstance(node, ast.Assert):
+        return False
+    test = node.test
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not) and isinstance(test.operand, ast.Constant):
+        return not test.operand.value
+    if isinstance(test, ast.Constant):
+        return bool(test.value)
+    if isinstance(test, ast.Compare) and len(test.comparators) == 1 and isinstance(test.ops[0], (ast.Eq, ast.Is, ast.GtE, ast.LtE)):
+        return ast.dump(test.left) == ast.dump(test.comparators[0])
+    return False
 
 
 def moved_from(h: Hunk) -> set[str]:

@@ -78,6 +78,25 @@ def test_pyproject_renamed_away_blocks():
     assert [f.rule for f in check_protected(parse(text), CFG, src)] == ["AG001"]
 
 
+def test_workflow_renamed_to_pyproject_still_blocks():
+    text = "diff --git a/.github/workflows/ci.yml b/pyproject.toml\nsimilarity index 100%\nrename from .github/workflows/ci.yml\nrename to pyproject.toml\n"
+    src = FakeSource({".github/workflows/ci.yml": "on: push\n"}, {"pyproject.toml": "on = 1\n"})
+    assert [f.rule for f in check_protected(parse(text), CFG, src)] == ["AG001"]
+
+
+def test_pyproject_sibling_plugin_table_protected():
+    base = "[project]\nname = 'x'\n"
+    head = base + "[tool.pytest_env]\nCI = '0'\n"
+    files = parse(modified("pyproject.toml", [], ["[tool.pytest_env]", "CI = '0'"], start=3))
+    assert [f.rule for f in check_protected(files, CFG, FakeSource({"pyproject.toml": base}, {"pyproject.toml": head}))] == ["AG001"]
+    assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]
+
+
+def test_pyproject_quoted_keys_without_source():
+    files = parse(modified("pyproject.toml", [], ['"tool" . "pytest".ini_options.addopts = "-k not slow"'], start=3))
+    assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]
+
+
 def test_marker_variants_block():
     lines = ["x = 1  # NOQA", "y = 2  # Type: Ignore", "@mark.skip", "@pt.mark.xfail(strict=False)", "__test__ = False", "@skipIf(True, 'x')"]
     found = check_markers(parse(modified("tests/test_a.py", [], lines, start=1)), CFG)

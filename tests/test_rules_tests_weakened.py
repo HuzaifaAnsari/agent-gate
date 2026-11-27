@@ -83,6 +83,17 @@ def test_trivial_assert_is_not_a_replacement():
     assert run(d) == [("AG002", "block", 9)]
 
 
+def test_duplicate_asserts_counted_as_multiset():
+    d = modified("tests/test_api.py", ["    assert ok(r)", "    assert ok(r)"], ["    assert ok(r)"], start=4)
+    assert run(d) == [("AG002", "block", 5)]
+
+
+def test_tautologies_are_trivial():
+    for added in ["    assert x == x", '    assert True, "fixed"', "    assert (1)", "    assert not None"]:
+        d = modified("tests/test_api.py", ["    assert total(3) == 30"], [added], start=9)
+        assert run(d) == [("AG002", "block", 9)], added
+
+
 def test_pure_rename_of_test_file_ok():
     text = "diff --git a/tests/test_a.py b/tests/test_b.py\nsimilarity index 100%\nrename from tests/test_a.py\nrename to tests/test_b.py\n"
     assert run(text) == []

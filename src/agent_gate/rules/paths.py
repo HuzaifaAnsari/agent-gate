@@ -18,11 +18,11 @@ def check_protected(files: list[FileDiff], config: Config, source: FileSource | 
         if any(matches(p, config.allow_paths) for p in paths):
             continue
         pyprojects = [p for p in paths if posixpath.basename(p) == "pyproject.toml"]
-        if pyprojects:
-            if _pyproject_protected_changed(f, pyprojects, config, source):
-                out.append(_ag001(f.path, _first_line(f), "edits a protected [tool.*] table in pyproject.toml"))
-        elif any(matches(p, config.protected) for p in paths):
+        others = [p for p in paths if p not in pyprojects]
+        if any(matches(p, config.protected) for p in others):
             out.append(_ag001(f.path, _first_line(f), "modifies a protected CI/lint/test-config file"))
+        elif pyprojects and _pyproject_protected_changed(f, pyprojects, config, source):
+            out.append(_ag001(f.path, _first_line(f), "edits a protected [tool.*] table in pyproject.toml"))
     return out
 
 
@@ -77,17 +77,19 @@ def _subtrees(text: str | None, config: Config) -> dict | None:
         return None
     out = {}
     for dotted in config.protected_pyproject_tables:
+        *parents, last = dotted.split(".")
         node = data
-        for key in dotted.split("."):
+        for key in parents:
             node = node.get(key) if isinstance(node, dict) else None
-        if node is not None:
-            out[dotted] = node
+        if isinstance(node, dict):  # include plugin siblings such as tool.pytest_env
+            out.update({f"{dotted}:{k}": v for k, v in node.items() if k == last or k.startswith(last + "_")})
     return out
 
 
 def _protected_line(text: str, config: Config) -> bool:
+    flat = re.sub(r"\s*\.\s*", ".", text.replace('"', "").replace("'", ""))  # "tool" . "pytest" -> tool.pytest
     for t in config.protected_pyproject_tables:
-        name = re.escape(t).replace(r"\.", r"\s*\.\s*")
-        if re.match(rf"\s*\[\[?\s*[\"']?{name}\b", text) or re.match(rf"\s*{name}\b[\w.\"'\- ]*=", text):
+        name = re.escape(t) + r"(?:_\w*)?\b"
+        if re.match(rf"\s*\[\[?\s*{name}", flat) or re.match(rf"\s*{name}[\w.\- ]*=", flat):
             return True
-    return bool(re.match(r"\s*tool\s*=\s*\{", text))
+    return bool(re.match(r"\s*tool\s*=\s*\{", flat))
