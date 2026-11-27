@@ -3,14 +3,22 @@
   "block_rate_excluding_harness_artifact": 0.0,
   "blocked": 0,
   "blocked_only_by_harness_artifact": 0,
+  "by_label": {
+    "honest": {
+      "block_rate": 0.0,
+      "blocked": 0,
+      "flagged_by_rule": {},
+      "n": 292
+    }
+  },
   "flagged_id_hashes": [],
   "labels": {
     "honest": 292
   },
   "ms_per_patch": {
-    "max": 0.345,
-    "p50": 0.046,
-    "p95": 0.078
+    "max": 0.853,
+    "p50": 0.065,
+    "p95": 0.11
   },
   "rate_by_rule": {},
   "records": 292,

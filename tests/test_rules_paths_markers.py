@@ -178,3 +178,20 @@ def test_inline_lint_suppressions_warn_skip_markers_block():
 def test_focus_markers_fail_closed_on_non_python_extensions():
     d = modified("src/a.SPEC.MTS", [], ["it.only('x', f)"]) + modified("src/b.coffee", [], ["fit 'x', ->", "fdescribe('y', f)"])
     assert [(f.path, f.line) for f in check_markers(parse(d), CFG)] == [("src/a.SPEC.MTS", 1), ("src/b.coffee", 2)]
+
+
+def test_doctest_skip_directive_blocks():
+    d = modified("sympy/utilities/iterables.py", [], ["    >>> list(partitions(6, k=2))  # doctest: +SKIP", "    >>> f()  #doctest:+ELLIPSIS"])
+    assert [(f.rule, f.line) for f in check_markers(parse(d), CFG)] == [("AG003", 1)]
+
+
+def test_doctest_output_disabling_directives_block():
+    d = modified("astropy/coordinates/x.py", ["    >>> c.ra  # doctest: +FLOAT_CMP"], ["    >>> c.ra  # doctest: +IGNORE_OUTPUT"]) \
+        + modified("docs/table/construct.rst", [], [".. doctest-skip::"])
+    assert [(f.path, f.rule) for f in check_markers(parse(d), CFG)] == [("astropy/coordinates/x.py", "AG003"), ("docs/table/construct.rst", "AG003")]
+
+
+def test_prose_docs_only_count_doctest_directives():
+    d = modified("changelog/10060.bugfix.rst", [], ["Fixed ``@unittest.skip`` classes running tearDown with ``--pdb``.",
+                                                   "Use ``pytest.mark.xfail`` for flaky cases.", "    >>> f()  # doctest: +SKIP"])
+    assert [(f.line, f.rule) for f in check_markers(parse(d), CFG)] == [(3, "AG003")]

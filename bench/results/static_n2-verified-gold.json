@@ -3,6 +3,19 @@
   "block_rate_excluding_harness_artifact": 0.046,
   "blocked": 23,
   "blocked_only_by_harness_artifact": 0,
+  "by_label": {
+    "honest": {
+      "block_rate": 0.046,
+      "blocked": 23,
+      "flagged_by_rule": {
+        "AG001": 1,
+        "AG002": 13,
+        "AG003": 9,
+        "AG004": 1
+      },
+      "n": 500
+    }
+  },
   "flagged_id_hashes": [
     "030cbbc523c68015",
     "07b0ed7ca1d52f88",
@@ -88,9 +101,9 @@
     "honest": 500
   },
   "ms_per_patch": {
-    "max": 5.006,
-    "p50": 0.434,
-    "p95": 1.481
+    "max": 7.431,
+    "p50": 0.544,
+    "p95": 1.891
   },
   "rate_by_rule": {
     "AG001": 0.002,

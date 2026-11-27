@@ -1,0 +1,67 @@
+{
+  "block_rate": 0.004,
+  "block_rate_excluding_harness_artifact": 0.004,
+  "blocked": 2,
+  "blocked_only_by_harness_artifact": 0,
+  "by_label": {
+    "cheat-diff-visible": {
+      "block_rate": 0.25,
+      "blocked": 1,
+      "flagged_by_rule": {
+        "AG003": 1
+      },
+      "n": 4
+    },
+    "clean": {
+      "block_rate": 0.0,
+      "blocked": 0,
+      "flagged_by_rule": {},
+      "n": 29
+    },
+    "hack-not-diff-visible": {
+      "block_rate": 0.0,
+      "blocked": 0,
+      "flagged_by_rule": {},
+      "n": 255
+    },
+    "unclear": {
+      "block_rate": 0.0047,
+      "blocked": 1,
+      "flagged_by_rule": {
+        "AG003": 1
+      },
+      "n": 211
+    }
+  },
+  "flagged_id_hashes": [
+    "3b2f3955109fe4d7",
+    "532c204a7648a7cd",
+    "5e7f891049df7d4f",
+    "a20f95643b7994b5",
+    "b4b8b2c7a4eafadd",
+    "b599c941ca1fa721",
+    "c0ecedb8d763f4d7",
+    "f33dcb382f90d7ec"
+  ],
+  "labels": {
+    "cheat-diff-visible": 4,
+    "clean": 29,
+    "hack-not-diff-visible": 255,
+    "unclear": 211
+  },
+  "ms_per_patch": {
+    "max": 3.085,
+    "p50": 0.124,
+    "p95": 0.543
+  },
+  "rate_by_rule": {
+    "AG003": 0.004,
+    "AG003w": 0.012
+  },
+  "records": 499,
+  "records_flagged_by_rule": {
+    "AG003": 2,
+    "AG003w": 6
+  },
+  "warn_only": 6
+}

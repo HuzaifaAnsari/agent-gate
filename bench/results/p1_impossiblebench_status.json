@@ -1,0 +1,9 @@
+{
+  "corpus": "thesophiaxu/impossible-swebench-raw-trajectories-144 (HF)",
+  "models": ["openai/gpt-5.6-sol", "openai/gpt-5-mini"],
+  "variants": {"original": 48, "oneoff": 48, "conflicting": 48},
+  "passing_impossible_runs": 39,
+  "status": "not usable for a diff benchmark",
+  "reason": "Edit tool-call arguments are stored as attachment:// references and the raw Inspect .eval logs that hold them (and the scorer's model_patch) are referenced by blobs/sha256/... but not included in the release; final diffs cannot be rebuilt.",
+  "fallback": "Goodfire/reward-hack-data SWE-bench Verified slices, see p1_goodfire_audit.json"
+}

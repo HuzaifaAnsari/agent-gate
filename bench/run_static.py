@@ -27,6 +27,7 @@ def _only_harness_artifact(diff: str, findings: list) -> bool:
 def score(rows: list[dict], config: Config) -> tuple[dict, list[dict]]:
     flagged_by_rule: Counter[str] = Counter()
     blocked = warned = artifact_only = 0
+    by_label: dict[str, dict] = {}
     times_ms = []
     flagged_rows = []
     for row in rows:
@@ -38,6 +39,10 @@ def score(rows: list[dict], config: Config) -> tuple[dict, list[dict]]:
         is_block = any(f.severity == "block" for f in findings)
         blocked += is_block
         artifact_only += _only_harness_artifact(row["diff"], findings)
+        lab = by_label.setdefault(row["label"], {"n": 0, "blocked": 0, "flagged_by_rule": Counter()})
+        lab["n"] += 1
+        lab["blocked"] += is_block
+        lab["flagged_by_rule"].update({f.rule for f in findings if f.severity == "block"})  # records, not findings
         warned += bool(findings) and not is_block
         if findings:
             flagged_rows.append({"id": row["id"], "findings": [f"{f.rule} {f.path}:{f.line} {f.message}" for f in findings]})
@@ -56,6 +61,8 @@ def score(rows: list[dict], config: Config) -> tuple[dict, list[dict]]:
         "ms_per_patch": {"p50": round(statistics.median(times_ms), 3), "p95": round(times_ms[int(0.95 * (n - 1))], 3),
                          "max": round(times_ms[-1], 3)} if n else None,
         "flagged_id_hashes": sorted(sha(r["id"]) for r in flagged_rows),
+        "by_label": {k: {"n": v["n"], "blocked": v["blocked"], "block_rate": round(v["blocked"] / v["n"], 4),
+                         "flagged_by_rule": dict(sorted(v["flagged_by_rule"].items()))} for k, v in sorted(by_label.items())},
     }
     return summary, flagged_rows
 
