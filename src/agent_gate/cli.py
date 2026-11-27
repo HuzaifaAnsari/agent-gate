@@ -1,0 +1,76 @@
+"""`agent-gate check`: exit 0 pass, 1 blocked, 2 usage/git error."""
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+from agent_gate.analyze import analyze
+from agent_gate.config import load_config
+from agent_gate.gitsource import GitError, GitSource
+from agent_gate.registry import Registry
+from agent_gate.report import render
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        return _check(args)
+    except (GitError, ValueError, OSError) as e:
+        print(f"agent-gate error: {e}", file=sys.stderr)
+        return 2
+
+
+def _check(args: argparse.Namespace) -> int:
+    source = None
+    if args.diff_file:
+        diff = Path(args.diff_file).read_bytes().decode("utf-8", errors="replace")
+        config = load_config(Path(args.config).read_text(encoding="utf-8") if args.config else None)
+    else:
+        source = GitSource(Path(args.repo), args.base, args.head)
+        config = load_config(source.config_text())
+        diff = source.diff()
+    if config.only_authors and args.author and not author_matches(args.author, config.only_authors):
+        _emit(args, {"version": 1, "blocked": False, "findings": [], "skipped": f"author {args.author} not in only_authors"})
+        return 0
+    registry = None if args.no_network else Registry(Path(args.cache))
+    findings = analyze(diff, config, source, registry)
+    if args.execution:
+        if source is None:
+            raise ValueError("--execution needs a git repo (not --diff-file)")
+        from agent_gate.execution import run_execution_checks  # lazy: runs PR code, opt-in only
+
+        findings += run_execution_checks(source, config)
+    print(render(findings, args.format))
+    return 1 if any(f.severity == "block" for f in findings) else 0
+
+
+def author_matches(author: str, patterns: tuple[str, ...]) -> bool:
+    """Only `*` is a wildcard, so `*[bot]` means a literal "[bot]" suffix (fnmatch would read a char class)."""
+    return any(re.fullmatch(".*".join(map(re.escape, p.split("*"))), author) for p in patterns)
+
+
+def _emit(args: argparse.Namespace, payload: dict) -> None:
+    print(json.dumps(payload) if args.format == "json" else f"agent-gate: skipped ({payload['skipped']})")
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="agent-gate", description="Deterministic merge gate for agent-written changes.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="check the diff between --base and --head")
+    c.add_argument("--repo", default=".")
+    c.add_argument("--base", default="origin/main")
+    c.add_argument("--head", default="HEAD")
+    c.add_argument("--format", choices=("text", "json", "github"), default="text")
+    c.add_argument("--no-network", action="store_true", help="skip registry lookups (AG006/AG007)")
+    c.add_argument("--execution", action="store_true", help="run red-first and flaky checks (executes PR code)")
+    c.add_argument("--cache", default=".agent-gate-cache/registry.json")
+    c.add_argument("--diff-file", help="analyze a saved unified diff instead of git")
+    c.add_argument("--config", help="config file for --diff-file mode")
+    c.add_argument("--author", help="PR author login, used with only_authors")
+    return p
+
+
+if __name__ == "__main__":
+    sys.exit(main())

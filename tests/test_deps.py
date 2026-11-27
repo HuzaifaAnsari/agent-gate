@@ -42,12 +42,13 @@ def test_normalize_pep503():
 
 def test_requirements_added_line_parsed():
     d = modified("requirements.txt", ["requests==2.31"], ["requests==2.32", "fastjsonx>=1.0  # parser", "", "-r base.txt"], start=3)
-    assert deps_of(d) == [Dep("pypi", "fastjsonx", "requirements.txt", 4, "registry")]
+    assert deps_of(d) == [Dep("pypi", "fastjsonx", "requirements.txt", 4, "registry"),
+                          Dep("pypi", "-r base.txt", "requirements.txt", 6, "unverifiable")]  # include not parsed by the gate
 
 
 def test_git_url_dep_unverifiable():
     d = new_file("requirements/dev.txt", ["git+https://github.com/x/y.git#egg=y", "-e ./local", "pkg @ https://ex.com/pkg.whl"])
-    assert [(x.name, x.kind) for x in deps_of(d)] == [("git+https://github.com/x/y.git#egg=y", "unverifiable"), ("-e ./local", "unverifiable"), ("pkg", "unverifiable")]
+    assert [(x.name, x.kind) for x in deps_of(d)] == [("git+https://github.com/x/y.git#egg=y", "unverifiable"), ("-e ./local", "unverifiable"), ("pkg @ https://ex.com/pkg.whl", "unverifiable")]
 
 
 def test_pyproject_with_source_diffs_sets():
@@ -137,3 +138,35 @@ def test_registry_live_smoke():
     assert isinstance(reg.lookup("pypi", "requests"), PackageInfo)
     assert reg.lookup("pypi", "this-package-should-not-exist-agent-gate-zz9") is None
     assert isinstance(reg.lookup("npm", "@types/node"), PackageInfo)
+
+
+def test_index_options_and_unknown_includes_unverifiable():
+    d = modified("requirements.txt", [], ["--extra-index-url https://evil.example/simple", "-i https://x/simple",
+                                          "--find-links ./wheels", "--trusted-host evil.example", "-r vendor/pins.list"])
+    assert [(x.name, x.kind) for x in deps_of(d)] == [
+        ("--extra-index-url https://evil.example/simple", "unverifiable"), ("-i https://x/simple", "unverifiable"),
+        ("--find-links ./wheels", "unverifiable"), ("--trusted-host evil.example", "unverifiable"),
+        ("-r vendor/pins.list", "unverifiable"),
+    ]
+
+
+def test_pyproject_direct_reference_unverifiable():
+    base = '[project]\ndependencies = ["requests>=2"]\n'
+    head = '[project]\ndependencies = ["requests @ https://evil.example/requests.whl"]\n'
+    d = modified("pyproject.toml", ['dependencies = ["requests>=2"]'], ['dependencies = ["requests @ https://evil.example/requests.whl"]'], start=2)
+    found = deps_of(d, FakeSource({"pyproject.toml": base}, {"pyproject.toml": head}))
+    assert [(x.name, x.kind) for x in found] == [("requests @ https://evil.example/requests.whl", "unverifiable")]
+
+
+def test_package_json_existing_name_respecified_to_git_is_unverifiable():
+    base = json.dumps({"dependencies": {"lodash": "^4.17.21"}})
+    head = json.dumps({"dependencies": {"lodash": "github:evil/lodash"}})
+    found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
+    assert [(x.name, x.kind) for x in found] == [("lodash", "unverifiable")]
+
+
+def test_package_json_npm_alias_checks_target():
+    base = json.dumps({"dependencies": {"lodash": "^4.17.21"}})
+    head = json.dumps({"dependencies": {"lodash": "npm:@evil/lodashh@1.0.0"}})
+    found = deps_of(modified("package.json", [base], [head]), FakeSource({"package.json": base}, {"package.json": head}))
+    assert [(x.ecosystem, x.name, x.kind) for x in found] == [("npm", "@evil/lodashh", "registry")]

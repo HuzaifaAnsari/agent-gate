@@ -54,3 +54,11 @@ def test_matches_root_and_nested():
     assert matches(".github/workflows/ci.yml", (".github/workflows/**",))
     assert not matches("src/contest.py", ("**/test_*.py",))
     assert matches("src\\tests\\test_w.py", ("**/test_*.py",))
+
+
+def test_author_patterns_treat_brackets_literally():
+    from agent_gate.cli import author_matches
+
+    assert author_matches("devin-ai[bot]", ("*[bot]",))
+    assert not author_matches("robot", ("*[bot]",))
+    assert author_matches("copilot-swe-agent", ("copilot-*",))

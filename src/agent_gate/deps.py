@@ -21,6 +21,7 @@ _NON_REGISTRY = ("file:", "link:", "git", "http", "workspace:", "npm:", "portal:
 _PKG_META_KEYS = frozenset({"name", "version", "description", "main", "module", "types", "typings", "license",
                             "author", "private", "type", "homepage", "packageManager", "node", "npm", "yarn", "pnpm", "bin"})
 _PKG_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
+_INDEX_OPTS = ("--index-url", "--extra-index-url", "-i ", "-i=", "--find-links", "-f ", "-f=", "--trusted-host")
 _REQ_GLOBS = ("**/requirements*.txt", "**/requirements/*.txt", "**/requirements*.in")
 
 
@@ -95,15 +96,21 @@ def _from_requirements(f: FileDiff) -> list[Dep]:
 
 
 def _req(raw: str) -> tuple[str | None, Literal["registry", "unverifiable"]]:
-    text = raw.split(" #", 1)[0].split("\t#", 1)[0].strip()
-    if not text or text.startswith("#") or text.startswith(("-r", "-c", "--")):
+    """(normalized name, "registry") for index packages; (full spec, "unverifiable") for anything else."""
+    text = raw.split(" #", 1)[0].split("	#", 1)[0].strip()
+    if not text or text.startswith("#"):
         return None, "registry"
-    if text.startswith(("-e", "git+", "http:", "https:", "file:", ".", "/")) or "://" in text and " @ " not in text:
+    if text.startswith(_INDEX_OPTS):  # a new index or link source can shadow real packages
+        return text, "unverifiable"
+    if text.startswith(("-r", "-c", "--requirement", "--constraint")):
+        target = text.split(None, 1)[1] if " " in text else text[2:]
+        return (None, "registry") if matches(target, _REQ_GLOBS) else (text, "unverifiable")
+    if text.startswith("-") and not text.startswith("-e"):
+        return None, "registry"  # e.g. --hash, --pre: no new source
+    if text.startswith(("-e", "git+", "http:", "https:", "file:", ".", "/")) or "://" in text or " @ " in text:
         return text, "unverifiable"
     m = _REQ_NAME.match(text)
-    if not m:
-        return None, "registry"
-    return normalize(m.group(1)), "unverifiable" if " @ " in text else "registry"
+    return (normalize(m.group(1)), "registry") if m else (None, "registry")
 
 
 def _from_pyproject(f: FileDiff, source: FileSource | None) -> list[Dep]:
@@ -112,11 +119,12 @@ def _from_pyproject(f: FileDiff, source: FileSource | None) -> list[Dep]:
         return [Dep("pypi", normalize(m.group(1)), f.path, n, "registry")
                 for n, t in f.added if (m := re.match(r'^\s*"([A-Za-z0-9][\w.\-]*)', t)) and normalize(m.group(1)) not in removed]
     head_text = source.read("head", f.path) or ""
-    new = _pyproject_names(head_text) - _pyproject_names(source.read("base", f.old_path or f.path) or "")
-    return [Dep("pypi", name, f.path, _line_of(head_text, name, pypi=True), "registry") for name in sorted(new, key=lambda x: _line_of(head_text, x, True) or 0)]
+    new = _pyproject_specs(head_text) - _pyproject_specs(source.read("base", f.old_path or f.path) or "")
+    deps = [Dep("pypi", name, f.path, _line_of(head_text, name, kind == "registry"), kind) for name, kind in new]
+    return sorted(deps, key=lambda d: (d.line or 0, d.name))
 
 
-def _pyproject_names(text: str) -> set[str]:
+def _pyproject_specs(text: str) -> set[tuple[str, str]]:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
@@ -125,7 +133,7 @@ def _pyproject_names(text: str) -> set[str]:
     specs = list(proj.get("dependencies", []))
     for group in list(proj.get("optional-dependencies", {}).values()) + list(data.get("dependency-groups", {}).values()):
         specs += [s for s in group if isinstance(s, str)]
-    return {n for s in specs if (n := _req(s)[0]) and _req(s)[1] == "registry"}
+    return {(n, k) for s in specs for n, k in [_req(s)] if n}
 
 
 def _from_package_json(f: FileDiff, source: FileSource | None) -> list[Dep]:
@@ -134,15 +142,26 @@ def _from_package_json(f: FileDiff, source: FileSource | None) -> list[Dep]:
         out = []
         for n, t in f.added:
             m = _JSON_DEP.match(t)
-            if m and m.group(1) not in removed and m.group(1) not in _PKG_META_KEYS and (_SEMVERISH.match(m.group(2)) or m.group(2).startswith(_NON_REGISTRY)):
-                kind = "unverifiable" if m.group(2).startswith(_NON_REGISTRY) else "registry"
-                out.append(Dep("npm", m.group(1), f.path, n, kind))
+            if not m or m.group(1) in _PKG_META_KEYS:
+                continue
+            name, spec = m.group(1), m.group(2)
+            redirected = spec.startswith(_NON_REGISTRY)
+            if (name not in removed and (_SEMVERISH.match(spec) or redirected)) or (name in removed and redirected):
+                out.append(_npm_dep(name, spec, f.path, n))
         return out
     head_text = source.read("head", f.path) or "{}"
     head, base = _pkg_deps(head_text), _pkg_deps(source.read("base", f.old_path or f.path) or "{}")
-    return [Dep("npm", name, f.path, _line_of(head_text, name, False),
-                "unverifiable" if spec.startswith(_NON_REGISTRY) else "registry")
-            for name, spec in head.items() if name not in base]
+    return [_npm_dep(name, spec, f.path, _line_of(head_text, name, False))
+            for name, spec in head.items()
+            if name not in base or (spec != base[name] and spec.startswith(_NON_REGISTRY))]
+
+
+def _npm_dep(name: str, spec: str, path: str, line: int | None) -> Dep:
+    if spec.startswith("npm:"):  # alias: the package actually installed is the target
+        target = spec[4:]
+        at = target.find("@", 1)
+        return Dep("npm", target[:at] if at > 0 else target, path, line, "registry")
+    return Dep("npm", name, path, line, "unverifiable" if spec.startswith(_NON_REGISTRY) else "registry")
 
 
 def _pkg_deps(text: str) -> dict[str, str]:
