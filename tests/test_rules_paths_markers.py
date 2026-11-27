@@ -156,3 +156,8 @@ def test_marker_quote_parsing_fails_closed():
 def test_registry_cache_dir_is_protected():
     files = parse(new_file(".agent-gate-cache/registry.json", ['{"pypi:evil": {"exists": true}}']))
     assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]
+
+
+def test_interpolated_strings_are_not_inert():
+    lines = ['x = f"{pytest.skip(\'now\')}"', "const s = `${it.skip('a', f)}`;", "re = /'/; it.only('x', f)"]
+    assert [f.line for f in check_markers(parse(modified("src/a.py", [], lines)), CFG)] == [1, 2, 3]

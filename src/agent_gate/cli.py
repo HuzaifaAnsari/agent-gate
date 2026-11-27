@@ -5,7 +5,6 @@ import json
 import os
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 from agent_gate.analyze import analyze
@@ -50,7 +49,10 @@ def _check(args: argparse.Namespace) -> int:
 
 def default_cache() -> Path:
     """Never inside the checked-out tree: a PR could commit a poisoned cache saying a fake package exists."""
-    return Path(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir()) / "agent-gate-cache" / "registry.json"
+    if os.environ.get("RUNNER_TEMP"):  # per-job directory on GitHub runners
+        return Path(os.environ["RUNNER_TEMP"]) / "agent-gate-cache" / "registry.json"
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")  # per-user, never a shared /tmp
+    return base / "agent-gate" / "registry.json"
 
 
 def author_matches(author: str, patterns: tuple[str, ...]) -> bool:
@@ -72,7 +74,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--format", choices=("text", "json", "github"), default="text")
     c.add_argument("--no-network", action="store_true", help="skip registry lookups (AG006/AG007)")
     c.add_argument("--execution", action="store_true", help="run red-first and flaky checks (executes PR code)")
-    c.add_argument("--cache", help="registry cache file (default: outside the repo, in RUNNER_TEMP or the temp dir)")
+    c.add_argument("--cache", help="registry cache file (default: outside the repo, in RUNNER_TEMP or the per-user cache dir)")
     c.add_argument("--diff-file", help="analyze a saved unified diff instead of git")
     c.add_argument("--config", help="config file for --diff-file mode")
     c.add_argument("--author", help="PR author login, used with only_authors")

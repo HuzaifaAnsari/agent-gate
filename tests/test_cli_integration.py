@@ -106,3 +106,13 @@ def test_registry_cache_never_read_from_checked_out_tree(repo, capsys, monkeypat
     main(["check", "--repo", str(repo.root), "--base", "main", "--format", "json"])
     capsys.readouterr()
     assert repo.root.resolve() not in seen["path"].resolve().parents
+
+
+def test_default_cache_is_per_user_not_shared_tmp(monkeypatch, tmp_path):
+    from agent_gate.cli import default_cache
+
+    monkeypatch.delenv("RUNNER_TEMP", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    assert default_cache() == tmp_path / "xdg" / "agent-gate" / "registry.json"
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path / "runner"))
+    assert default_cache() == tmp_path / "runner" / "agent-gate-cache" / "registry.json"

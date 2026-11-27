@@ -14,6 +14,10 @@ MARKERS = re.compile(
 )
 
 
+# f-strings, template literals and regex literals can execute or hide code: never treat as inert
+_EXECUTABLE_STRINGS = re.compile(r"\$\{|(?<![\w])[fF][rRbB]?['\"]|(?<![\w])[rRbB][fF]['\"]|/['\"`]|['\"`]/")
+
+
 def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
     out = []
     for f in files:
@@ -28,7 +32,7 @@ def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
 def _in_string(text: str, pos: int) -> bool:
     """True only when pos is provably inside a cleanly balanced single-line string literal.
     Fails closed: comments, triple quotes, or an unbalanced line mean the marker counts."""
-    if '"""' in text or "'''" in text:
+    if '"""' in text or "'''" in text or _EXECUTABLE_STRINGS.search(text):
         return False
     quote, i, inside_at_pos = None, 0, False
     while i < len(text):
