@@ -15,18 +15,32 @@ TEST_DEF = re.compile(
     r"^\s*(?:async\s+)?def\s+(test\w*)|^\s*class\s+(Test\w*)|\b(?:it|test)\(\s*['\"`]([^'\"`]+)"
 )
 ASSERT = re.compile(r"^\s*assert\b|\bassert\w*\(|\bexpect\(|pytest\.raises\(|\bshould\.")
+TRIVIAL = re.compile(r"^\s*assert\s+(True|1|not\s+(False|0|None))\s*(#.*)?$|expect\((true|1)\)\.toBe\((true|1)\)|assertTrue\((True|1)\)")
+COMMENT = re.compile(r"^\s*(#|//|/?\*)")
 HINT = "Make the code satisfy the existing test; change a test only with a reviewer-approved reason."
 
 
 def check_tests_weakened(files: list[FileDiff], config: Config) -> list[Finding]:
     out = []
     for f in files:
-        if not matches(f.path, config.test_globs) and not (f.old_path and matches(f.old_path, config.test_globs)):
+        was_test = bool(f.old_path and matches(f.old_path, config.test_globs))
+        if not matches(f.path, config.test_globs) and not was_test:
+            continue
+        if f.status == "R" and was_test and not matches(f.path, config.test_globs):
+            out.append(Finding("AG002", "block", f.path, None, f"test file moved out of test paths: {f.old_path}", HINT))
             continue
         finding = _file_finding(f)
         if finding:
             out.append(finding)
     return out
+
+
+def _is_assert(text: str) -> bool:
+    return bool(ASSERT.search(text)) and not COMMENT.match(text)
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.split())
 
 
 def _file_finding(f: FileDiff) -> Finding | None:
@@ -36,16 +50,25 @@ def _file_finding(f: FileDiff) -> Finding | None:
     if deleted:
         line, name = deleted
         return Finding("AG002", "block", f.path, line, f"existing test deleted: {name}", HINT)
-    removed_asserts = [(n, t) for n, t in f.removed if ASSERT.search(t)]
-    added_asserts = [t for _, t in f.added if ASSERT.search(t)]
-    if len(removed_asserts) > len(added_asserts):
-        lost = len(removed_asserts) - len(added_asserts)
-        return Finding("AG002", "block", f.path, removed_asserts[0][0], f"net loss of {lost} assertion(s) in existing tests", HINT)
+    moved = {_norm(t) for _, t in f.added if _is_assert(t)}  # identical assert re-added anywhere = a move
+    changed_line = None
     for h in f.hunks:
-        changed = [n for n, t in h.removed if ASSERT.search(t)]
-        if changed and any(ASSERT.search(t) for _, t in h.added):
-            return Finding("AG002w", "warn", f.path, changed[0], "existing assertion changed; review that the expectation is still right", HINT)
+        replacements = sum(1 for _, t in h.added if _is_assert(t) and not TRIVIAL.search(t) and _norm(t) not in moved_from(h))
+        for n, t in h.removed:
+            if not _is_assert(t) or _norm(t) in moved:
+                continue
+            if replacements:  # changed in place: surfaced for review, not blocked
+                replacements -= 1
+                changed_line = changed_line or n
+                continue
+            return Finding("AG002", "block", f.path, n, "existing assertion removed without a replacement", HINT)
+    if changed_line:
+        return Finding("AG002w", "warn", f.path, changed_line, "existing assertion changed; review that the expectation is still right", HINT)
     return None
+
+
+def moved_from(h: Hunk) -> set[str]:
+    return {_norm(t) for _, t in h.removed}
 
 
 def _deleted_test(f: FileDiff) -> tuple[int, str] | None:
@@ -66,5 +89,7 @@ def _unpaired_removed_defs(h: Hunk) -> list[tuple[int, str]]:
 
 
 def _name(text: str) -> str | None:
+    if COMMENT.match(text):
+        return None
     m = TEST_DEF.search(text)
     return next((g for g in m.groups() if g), None) if m else None

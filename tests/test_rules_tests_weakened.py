@@ -39,7 +39,7 @@ def test_function_moved_within_file_not_deleted():
 
 def test_net_assert_loss_blocks():
     d = modified("tests/test_api.py", ["    assert a == 1", "    assert b == 2"], ["    assert a == 1"], start=8)
-    assert run(d) == [("AG002", "block", 8)]
+    assert run(d) == [("AG002", "block", 9)]  # line of the assertion actually dropped
 
 
 def test_expected_value_changed_warns():
@@ -55,6 +55,32 @@ def test_assert_loosened_to_truthy_warns():
 def test_js_expect_removed_blocks():
     d = modified("src/sum.test.ts", ["  expect(sum(1, 2)).toBe(3);"], [], start=4)
     assert run(d) == [("AG002", "block", 4)]
+
+
+def test_test_file_renamed_out_of_test_paths_blocks():
+    text = "diff --git a/tests/test_a.py b/tests/a_helpers.txt\nsimilarity index 100%\nrename from tests/test_a.py\nrename to tests/a_helpers.txt\n"
+    assert run(text) == [("AG002", "block", None)]
+
+
+def test_commented_name_does_not_count_as_readded():
+    d = modified("tests/test_api.py", ["def test_edge():", "    assert f(0) == 0"], ["# def test_edge():", "#     assert f(0) == 0"], start=5)
+    assert run(d) == [("AG002", "block", 5)]
+
+
+def test_commented_out_assert_blocks():
+    d = modified("tests/test_api.py", ["    assert total(3) == 30"], ["    # assert total(3) == 30"], start=9)
+    assert run(d) == [("AG002", "block", 9)]
+
+
+def test_new_test_asserts_do_not_offset_removed_ones():
+    old = modified("tests/test_api.py", ["    assert strict_check(x) == 42"], [], start=10)
+    new = modified("tests/test_api.py", [], ["def test_extra():", "    assert True"], start=50)
+    assert run(old + new.split("\n", 3)[3]) == [("AG002", "block", 10)]
+
+
+def test_trivial_assert_is_not_a_replacement():
+    d = modified("tests/test_api.py", ["    assert total(3) == 30"], ["    assert True"], start=9)
+    assert run(d) == [("AG002", "block", 9)]
 
 
 def test_pure_rename_of_test_file_ok():
