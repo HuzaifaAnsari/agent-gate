@@ -12,21 +12,30 @@ from helpers import FakeSource, modified, new_file
 NOW = datetime(2026, 11, 27, tzinfo=timezone.utc)
 
 
-def pypi(first: str) -> bytes:
-    return json.dumps({"releases": {"1.0": [{"upload_time_iso_8601": first}], "0.1": []}}).encode()
+PYPI_HEAD = "https://pypi.org/pypi/{}/json"
+NPM_HEAD = "https://registry.npmjs.org/{}"
+DEPSDEV = "https://api.deps.dev/v3/systems/{}/packages/{}"
+
+
+def exists(eco: str, name: str, first: str | None) -> dict:
+    """Fake registry entries: HEAD existence on the registry + compact version dates from deps.dev."""
+    import urllib.parse
+
+    head = (PYPI_HEAD if eco == "pypi" else NPM_HEAD).format(urllib.parse.quote(name, safe="@" if eco == "npm" else ""))
+    dd = DEPSDEV.format(eco.upper(), urllib.parse.quote(name, safe=""))
+    versions = [{"publishedAt": first}, {"publishedAt": None}] if first else []
+    return {("HEAD", head): (200, b""), ("GET", dd): (200, json.dumps({"versions": versions}).encode()) if first else (404, b"")}
 
 
 def fake_fetch(table):
     calls = []
 
-    def fetch(url):
-        calls.append(url)
-        if url in table:
-            item = table[url]
-            if isinstance(item, Exception):
-                raise item
-            return item
-        return 404, b'{"message": "Not Found"}'
+    def fetch(url, method="GET"):
+        calls.append((method, url))
+        item = table.get((method, url), (404, b'{"message": "Not Found"}'))
+        if isinstance(item, Exception):
+            raise item
+        return item
 
     fetch.calls = calls
     return fetch
@@ -89,33 +98,39 @@ def test_missing_package_blocks():
 
 
 def test_normalized_name_not_flagged():
-    url = "https://pypi.org/pypi/django-rest-framework/json"
-    assert run_check(new_file("requirements.txt", ["Django_REST-framework"]), {url: (200, pypi("2012-01-01T00:00:00Z"))}) == []
+    table = exists("pypi", "django-rest-framework", "2012-01-01T00:00:00Z")
+    assert run_check(new_file("requirements.txt", ["Django_REST-framework"]), table) == []
 
 
 def test_young_package_warns():
-    url = "https://pypi.org/pypi/fresh-pkg/json"
-    found = run_check(new_file("requirements.txt", ["fresh-pkg"]), {url: (200, pypi("2026-11-25T00:00:00Z"))})
+    found = run_check(new_file("requirements.txt", ["fresh-pkg"]), exists("pypi", "fresh-pkg", "2026-11-25T00:00:00Z"))
     assert found[0][:2] == ("AG007", "warn") and "2 day" in found[0][2]
 
 
+def test_exists_but_not_yet_indexed_warns():
+    found = run_check(new_file("requirements.txt", ["brand-new-pkg"]), exists("pypi", "brand-new-pkg", None))
+    assert found[0][:2] == ("AG007", "warn") and "not yet indexed" in found[0][2]
+
+
 def test_network_error_warns_unverified():  # Review Focus 3
-    url = "https://pypi.org/pypi/requests/json"
-    found = run_check(new_file("requirements.txt", ["requests"]), {url: OSError("offline")})
+    found = run_check(new_file("requirements.txt", ["requests"]), {("HEAD", PYPI_HEAD.format("requests")): OSError("offline")})
     assert found == [("AG007", "warn", "UNVERIFIED: could not check requests on pypi (offline)")]
 
 
 def test_registry_5xx_warns_unverified():
-    url = "https://registry.npmjs.org/@acme%2Fx"
-    found = run_check(modified("package.json", [], ['    "@acme/x": "^1.0.0",']), {url: (503, b"")})
+    found = run_check(modified("package.json", [], ['    "@acme/x": "^1.0.0",']), {("HEAD", NPM_HEAD.format("@acme%2Fx")): (503, b"")})
     assert found[0][0] == "AG007" and "UNVERIFIED" in found[0][2]
 
 
-def test_npm_created_date_used():
-    url = "https://registry.npmjs.org/left-padz"
-    body = json.dumps({"time": {"created": "2026-11-20T00:00:00.000Z"}}).encode()
-    found = run_check(modified("package.json", [], ['    "left-padz": "^1.0.0",']), {url: (200, body)})
+def test_npm_date_from_depsdev():
+    found = run_check(modified("package.json", [], ['    "left-padz": "^1.0.0",']), exists("npm", "left-padz", "2026-11-20T00:00:00Z"))
     assert found[0][:2] == ("AG007", "warn")
+
+
+def test_no_large_registry_documents_fetched():
+    fetch = fake_fetch(exists("pypi", "boto3", "2014-11-11T00:00:00Z"))
+    Registry(fetch=fetch).lookup("pypi", "boto3")
+    assert fetch.calls == [("HEAD", PYPI_HEAD.format("boto3")), ("GET", DEPSDEV.format("PYPI", "boto3"))]
 
 
 def test_git_url_dep_warns_unverifiable():
@@ -124,12 +139,11 @@ def test_git_url_dep_warns_unverifiable():
 
 
 def test_cache_hit_no_second_fetch(tmp_path):
-    url = "https://pypi.org/pypi/requests/json"
-    fetch = fake_fetch({url: (200, pypi("2011-01-01T00:00:00Z"))})
+    fetch = fake_fetch(exists("pypi", "requests", "2011-01-01T00:00:00Z"))
     cache = tmp_path / "cache.json"
     Registry(cache_path=cache, fetch=fetch).lookup("pypi", "requests")
     Registry(cache_path=cache, fetch=fetch).lookup("pypi", "requests")
-    assert fetch.calls == [url]
+    assert len(fetch.calls) == 2  # HEAD + deps.dev, once
 
 
 @pytest.mark.network

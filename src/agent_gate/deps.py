@@ -78,8 +78,9 @@ def check_dependencies(files: list[FileDiff], config: Config, source: FileSource
 
 def _age_finding(d: Dep, info: PackageInfo, config: Config, now: datetime) -> list[Finding]:
     if info.first_release is None:
-        return [Finding("AG007", "warn", d.path, d.line, f"{d.name} exists on {d.ecosystem} but has no published files",
-                        "Names with no releases are often squatted placeholders.")]
+        why = "is not yet indexed by deps.dev (very new)" if not info.indexed else "has no published release dates"
+        return [Finding("AG007", "warn", d.path, d.line, f"{d.name} exists on {d.ecosystem} but {why}",
+                        "Brand-new or placeholder names are a slopsquatting vector; verify the publisher before merging.")]
     age = (now - info.first_release).days
     if age < config.min_package_age_days:
         return [Finding("AG007", "warn", d.path, d.line,

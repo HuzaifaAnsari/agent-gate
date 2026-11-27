@@ -1,4 +1,9 @@
-"""PyPI / npm existence and first-release lookups, stdlib only, cached."""
+"""Package existence and first-release lookups, stdlib only, cached.
+
+Existence: a body-less HEAD to the ecosystem registry (authoritative). First release: deps.dev's compact
+version list (PyPI's /json for boto3 is 3+ MB; deps.dev is ~350 KB). A package that exists on the registry
+but is not yet indexed by deps.dev is treated as brand new.
+"""
 
 import json
 import urllib.error
@@ -13,12 +18,13 @@ from agent_gate import __version__
 
 USER_AGENT = f"agent-gate/{__version__} (+https://github.com/HuzaifaAnsari/agent-gate)"
 TIMEOUT_S = 10
-Fetch = Callable[[str], tuple[int, bytes]]
+Fetch = Callable[..., tuple[int, bytes]]  # fetch(url, method="GET") -> (status, body)
 
 
 @dataclass(frozen=True)
 class PackageInfo:
-    first_release: datetime | None  # None: name exists but has no published files
+    first_release: datetime | None  # None: exists on the registry but not yet indexed / no release dates
+    indexed: bool = True
 
 
 @dataclass(frozen=True)
@@ -26,11 +32,11 @@ class Unverified:
     reason: str
 
 
-def urllib_fetch(url: str) -> tuple[int, bytes]:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+def urllib_fetch(url: str, method: str = "GET") -> tuple[int, bytes]:
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # noqa: S310 - fixed https registry URLs
-            return resp.status, resp.read()
+            return resp.status, resp.read() if method != "HEAD" else b""
     except urllib.error.HTTPError as e:
         return e.code, b""
 
@@ -49,24 +55,34 @@ class Registry:
     def lookup(self, ecosystem: str, name: str) -> PackageInfo | None | Unverified:
         key = f"{ecosystem}:{name}"
         if key not in self._cache:
-            try:
-                status, body = self._fetch(_url(ecosystem, name))
-            except (OSError, ValueError) as e:  # URLError/timeouts subclass OSError
-                return Unverified(str(e) or type(e).__name__)
-            if status == 404:
-                self._store(key, {"exists": False})
-            elif status == 200:
-                first = _first_release(ecosystem, body)
-                if isinstance(first, Unverified):
-                    return first
-                self._store(key, {"exists": True, "first_release": first.isoformat() if first else None})
-            else:
-                return Unverified(f"HTTP {status}")
+            result = self._resolve(ecosystem, name)
+            if isinstance(result, Unverified):
+                return result
+            self._store(key, result)
         entry = self._cache[key]
         if not entry["exists"]:
             return None
         fr = entry.get("first_release")
-        return PackageInfo(datetime.fromisoformat(fr) if fr else None)
+        return PackageInfo(datetime.fromisoformat(fr) if fr else None, entry.get("indexed", True))
+
+    def _resolve(self, ecosystem: str, name: str) -> dict | Unverified:
+        try:
+            status, _ = self._fetch(_registry_url(ecosystem, name), method="HEAD")
+            if status == 404:
+                return {"exists": False}
+            if status != 200:
+                return Unverified(f"HTTP {status}")
+            dd_status, body = self._fetch(_depsdev_url(ecosystem, name), method="GET")
+        except (OSError, ValueError) as e:  # URLError and timeouts subclass OSError
+            return Unverified(str(e) or type(e).__name__)
+        if dd_status == 404:
+            return {"exists": True, "first_release": None, "indexed": False}
+        if dd_status != 200:
+            return Unverified(f"deps.dev HTTP {dd_status}")
+        first = _first_release(body)
+        if isinstance(first, Unverified):
+            return first
+        return {"exists": True, "first_release": first.isoformat() if first else None, "indexed": True}
 
     def _store(self, key: str, value: dict) -> None:
         self._cache[key] = value
@@ -75,24 +91,19 @@ class Registry:
             self._path.write_text(json.dumps(self._cache, sort_keys=True), encoding="utf-8")
 
 
-def _url(ecosystem: str, name: str) -> str:
+def _registry_url(ecosystem: str, name: str) -> str:
     if ecosystem == "pypi":
-        return f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json"
+        return f"https://pypi.org/pypi/{urllib.parse.quote(name, safe='')}/json"
     return f"https://registry.npmjs.org/{urllib.parse.quote(name, safe='@')}"
 
 
-def _first_release(ecosystem: str, body: bytes) -> datetime | None | Unverified:
+def _depsdev_url(ecosystem: str, name: str) -> str:
+    return f"https://api.deps.dev/v3/systems/{ecosystem.upper()}/packages/{urllib.parse.quote(name, safe='')}"
+
+
+def _first_release(body: bytes) -> datetime | None | Unverified:
     try:
-        data = json.loads(body)
-        if ecosystem == "pypi":
-            times = [f["upload_time_iso_8601"] for files in data.get("releases", {}).values() for f in files]
-            times = times or [f["upload_time_iso_8601"] for f in data.get("urls", [])]
-            return min(_parse_time(t) for t in times) if times else None
-        created = data.get("time", {}).get("created")
-        return _parse_time(created) if created else None
+        times = [v["publishedAt"] for v in json.loads(body).get("versions", []) if v.get("publishedAt")]
+        return min(datetime.fromisoformat(t.replace("Z", "+00:00")) for t in times) if times else None
     except (ValueError, KeyError, TypeError, AttributeError) as e:
-        return Unverified(f"unparseable registry response ({type(e).__name__})")
-
-
-def _parse_time(text: str) -> datetime:
-    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return Unverified(f"unparseable deps.dev response ({type(e).__name__})")

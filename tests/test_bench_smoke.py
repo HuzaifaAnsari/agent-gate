@@ -66,3 +66,23 @@ def test_mutation_each_class_detected_by_its_rule():
     for name, rule in expected.items():
         rules = {f.rule for f in analyze(mutate(honest, name), Config())}
         assert rule in rules, (name, rules)
+
+
+def test_evaluate_pool_outcomes():
+    import json as _json
+    from datetime import datetime, timezone
+
+    from deps_pools import evaluate_pool
+
+    from agent_gate.registry import Registry
+
+    def fetch(url, method="GET"):
+        for name, date in (("old-pkg", "2015-01-01T00:00:00Z"), ("new-pkg", "2026-11-26T00:00:00Z")):
+            if method == "HEAD" and url.endswith(f"/{name}/json"):
+                return 200, b""
+            if method == "GET" and url.endswith(f"/packages/{name}"):
+                return 200, _json.dumps({"versions": [{"publishedAt": date}]}).encode()
+        return 404, b""
+
+    out = evaluate_pool(["Old_Pkg", "new-pkg", "ghost-pkg"], Registry(fetch=fetch), datetime(2026, 11, 27, tzinfo=timezone.utc))
+    assert out == {"n": 3, "AG006_block": 1, "AG007_warn": 1, "pass": 1}
