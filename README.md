@@ -5,6 +5,8 @@
 No LLM inside, so it cannot be prompt-injected. Stdlib-only Python. About 0.4 ms per patch.
 
 [![ci](https://github.com/HuzaifaAnsari/agent-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/HuzaifaAnsari/agent-gate/actions/workflows/ci.yml)
+[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![python: 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
 ## Why
 
@@ -21,8 +23,8 @@ Prompts are advice. A gate is a rule the model cannot negotiate with.
 | AG001 | A protected path changes: `.github/workflows/**`, `.github/actions/**`, `.gitlab-ci.yml`, `.pre-commit-config.yaml`, `.husky/**`, `noxfile.py`; at any depth `pytest.ini`, `tox.ini`, `setup.cfg`, `.coveragerc`, `.gitattributes`, `.flake8`, `.pylintrc`, `mypy.ini`, `ruff.toml`, `pyrightconfig.json`, ESLint/Jest/Vitest config; `[tool.pytest*]`/`[tool.coverage*]`/`[tool.ruff*]`/`[tool.mypy*]`/`[tool.pyright*]` in `pyproject.toml`; `.agent-gate.toml` | block |
 | AG002 | An existing test is weakened: a test file or test function is deleted, a test file is moved out of the test paths or changed as binary, or an assertion is removed without a non-trivial replacement (`assert True` and `x == x` don't count) | block |
 | AG002w | An existing assertion's expected value changed | warn |
-| AG003 | A skip, xfail or focus marker is added: `pytest.mark.skip/xfail`, `pytest.skip(`, `pytest.importorskip(`, `unittest.skip`, `self.skipTest(`, `SkipTest`, `__test__ = False`, `it.only`/`fit`/`xit`, doctest `+SKIP`/`+IGNORE_OUTPUT`, `.. doctest-skip` | block |
-| AG003w | An inline suppression is added: `# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `# pragma: no cover` | warn |
+| AG003 | An unconditional skip, xfail or focus marker is added: `pytest.mark.skip/xfail`, `pytest.skip(`, `unittest.skip`, `__test__ = False`, `it.only`/`fit`/`xit`, doctest `+SKIP`/`+IGNORE_OUTPUT`, `.. doctest-skip` | block |
+| AG003w | A conditional skip (`pytest.importorskip(`, `self.skipTest(`, `SkipTest`) or an inline suppression (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `# pragma: no cover`) is added | warn |
 | AG004 | `conftest.py` is created or modified (it can rewrite test outcomes) | block |
 | AG005 | A stray scratch file is added (`reproduce_*.py`, `debug_*`, root-level `test_*.py`) | warn |
 | AG006 | A new dependency does not exist on PyPI or npm (hallucinated names are a slopsquatting risk), or a manifest changed as binary. Manifests read: `requirements*.txt`/`.in`, `requirements/*.txt`, `pyproject.toml` (`[project]` dependencies, optional-dependencies, dependency-groups), `package.json` | block |
@@ -155,6 +157,10 @@ The ImpossibleBench-144 trajectory release was evaluated and **rejected**: its e
 
 `gitleaks` (secrets), `semgrep` (SAST) and `osv-scanner` (known-vulnerable dependencies). agent-gate covers what they don't: an agent gaming its own tests.
 
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-MIT
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Releases up to and including v0.1.0 were published under the MIT License.

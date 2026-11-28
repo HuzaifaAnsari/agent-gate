@@ -1,0 +1,23 @@
+name: Bug report
+description: A crash, a wrong exit code or wrong output (bypasses go to SECURITY.md instead)
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The command, plus a minimal diff or repo
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Version, Python version and OS
+      placeholder: v0.1.1, Python 3.12, ubuntu-latest

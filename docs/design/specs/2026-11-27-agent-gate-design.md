@@ -1,6 +1,6 @@
 # agent-gate: design
 
-*Date: 2026-11-27. Status: draft for approval. Will be committed to the repo as `docs/superpowers/specs/2026-11-27-agent-gate-design.md`.*
+*Date: 2026-11-27. Status: draft for approval. Lives at `docs/design/specs/2026-11-27-agent-gate-design.md`.*
 
 ## Intent and why
 
@@ -29,7 +29,7 @@ Why this and not something else (from the research report, `reports/Agent gate b
 - Publishing third-party agent patches or hallucinated package names (the papers deliberately withhold them). Publish counts and hashes only.
 
 ## Constraints
-- Public repo on `github.com/HuzaifaAnsari/agent-gate` (the user chose public). **MIT licence** (my call; it matches ImpossibleBench and SWE-bench code).
+- Public repo on `github.com/HuzaifaAnsari/agent-gate` (the user chose public). **MIT licence** at v0.1.0 (my call); relicensed to Apache-2.0 in v0.1.1 (owner decision).
 - About 1–2 days of build. Python ≥ 3.10; **stdlib-only core**; benchmark dependencies (`datasets`, `boto3`/HTTP) in an optional `[bench]` extra.
 - Docker 29.9 is available locally (Linux engine, 28 CPUs, about 8 GB RAM given to Docker). Execution benchmarks (E1) are developed and run **locally** with the SWE-bench Docker harness. The same script also runs in **GitHub Actions**, so the results are publicly reproducible. With 8 GB of Docker RAM, limit to about 4 parallel instances and prefer light repos.
 - Registry calls must set a User-Agent and be cached (PyPI asks for this). No auth needed for PyPI, npm or deps.dev.
@@ -87,7 +87,7 @@ All corpora are downloaded by scripts in `bench/`. Results go to `bench/results/
 
 ## What is decided vs left to the builder
 **Decided:**
-- the name, public repo and MIT licence;
+- the name and public repo (licence: MIT at v0.1.0, Apache-2.0 from v0.1.1);
 - stdlib-only core as a pure diff function;
 - the rule set, IDs and default severities above;
 - hunk-level classification for AG002;

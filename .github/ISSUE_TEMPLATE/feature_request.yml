@@ -1,0 +1,11 @@
+name: Feature or rule request
+description: Propose a new check, or a change to an existing one
+labels: [enhancement]
+body:
+  - type: textarea
+    id: pattern
+    attributes:
+      label: Which cheating pattern should be caught?
+      description: Include a real or minimal diff, and whether honest code ever does the same thing.
+    validations:
+      required: true

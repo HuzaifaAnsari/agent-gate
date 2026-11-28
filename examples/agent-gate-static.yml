@@ -23,4 +23,4 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # Pin to a full commit SHA in production; a tag is shown for readability.
-      - uses: HuzaifaAnsari/agent-gate@v0.1.0
+      - uses: HuzaifaAnsari/agent-gate@v0.1.1

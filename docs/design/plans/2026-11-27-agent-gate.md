@@ -15,11 +15,11 @@
 - Optional `[bench]` extra: `datasets`, `huggingface_hub`.
 - Docker plus SWE-bench images for E1; a GitHub Actions composite action.
 
-**Spec:** `docs/superpowers/specs/2026-11-27-agent-gate-design.md`
+**Spec:** `docs/design/specs/2026-11-27-agent-gate-design.md`
 
 ## Global Constraints
 
-- License: MIT. Repo: `github.com/HuzaifaAnsari/agent-gate`, public.
+- License: MIT at v0.1.0; Apache-2.0 from v0.1.1. Repo: `github.com/HuzaifaAnsari/agent-gate`, public.
 - Python `>=3.11`. This deviates from the spec's 3.10 so `tomllib` keeps the core stdlib-only. Core imports only the stdlib.
 - No LLM calls anywhere in `src/`.
 - Exit code `0` = no block findings (warnings allowed); `1` = at least one block; `2` = usage or git error.
