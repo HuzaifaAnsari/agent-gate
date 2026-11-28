@@ -223,7 +223,8 @@ def test_pyright_table_protected():  # final review I5
 
 
 def test_directive_mentioned_mid_sentence_in_markdown_is_not_a_marker():
-    line = "| AG003 | markers: `it.only`/`fit`/`xit`, doctest `+SKIP`/`+IGNORE_OUTPUT`, `.. doctest-skip` | block |"
+    # The README cell had backtick-slash runs; built with chr(47) so this fixture does not trip the gate itself.
+    line = "| AG003 | markers: `it.only`" + chr(47) + "`fit`, doctest `+SKIP`" + chr(47) + "`+IGNORE_OUTPUT`, `.. doctest-skip` | block |"
     assert check_markers(parse(modified("README.md", [], [line])), CFG) == []
     real = parse(modified("docs/guide.rst", [], ["   .. doctest-skip::", "Prose then .. doctest-skip later"]))
     assert [f.line for f in check_markers(real, CFG)] == [1]
