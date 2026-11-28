@@ -21,7 +21,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: HuzaifaAnsari/agent-gate@v0.1.0
+      - uses: HuzaifaAnsari/agent-gate@v0.1.1
         with:
           execution: "true"
           network: "false"

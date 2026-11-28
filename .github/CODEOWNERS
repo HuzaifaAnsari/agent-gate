@@ -1,0 +1,5 @@
+# The gate's own workflows, action and rules need maintainer review.
+*                 @HuzaifaAnsari
+/.github/         @HuzaifaAnsari
+/action.yml       @HuzaifaAnsari
+/src/agent_gate/  @HuzaifaAnsari
