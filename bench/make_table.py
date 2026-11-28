@@ -105,7 +105,7 @@ def update_readme(readme: Path, results: Path) -> None:
     text = readme.read_text(encoding="utf-8")
     block = f"{START}\n{render_results(results)}\n{END}"
     new = re.sub(re.escape(START) + r".*?" + re.escape(END), lambda _: block, text, flags=re.S)
-    readme.write_text(new, encoding="utf-8")
+    readme.write_text(new, encoding="utf-8", newline="\n")  # the repo stores LF; don't write CRLF on Windows
 
 
 if __name__ == "__main__":

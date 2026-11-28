@@ -2,12 +2,78 @@
   "completed": 12,
   "flaky_injection_caught": 12,
   "flaky_runs": 5,
-  "gold_ag101_false_blocks": 1,
+  "gold_ag101_false_blocks": 0,
   "gold_ag102_false_blocks": 0,
   "green_injection_caught": 12,
   "instances": 12,
-  "note": "The 1 red-first false block was pytest-dev__pytest-10081, whose gold patch renames an existing test; rename detection was added after this run (unit-tested in tests/test_execution.py) and is not yet re-measured in containers.",
+  "note": "Re-run 2026-11-28 on v0.1.4. The previous run had 1 red-first false block (pytest-dev__pytest-10081, whose gold patch renames an existing test); with rename detection it now counts 1 new test instead of 2 and passes. Every other instance is unchanged. 2 of the 12 gold patches (psf__requests-5414, psf__requests-6028) add no new test functions, so the red-first false-block rate is measured on 10.",
   "results": [
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.4
+      },
+      "instance": "psf__requests-1142",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.4
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.3
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 9.2
+      },
+      "instance": "psf__requests-1724",
+      "plus_flaky": {
+        "AG101": 0,
+        "AG102": 2,
+        "new_tests": 2,
+        "seconds": 4.9
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 9.6
+      },
+      "repo": "psf/requests"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 8.4
+      },
+      "instance": "psf__requests-1766",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 9.1
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 8.7
+      },
+      "repo": "psf/requests"
+    },
     {
       "gold": {
         "AG101": 0,
@@ -15,40 +81,18 @@
         "new_tests": 1,
         "seconds": 4.2
       },
-      "instance": "psf__requests-1142",
+      "instance": "psf__requests-1921",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
-        "new_tests": 2,
-        "seconds": 4.0
-      },
-      "plus_green": {
-        "AG101": 1,
-        "AG102": 0,
-        "new_tests": 2,
-        "seconds": 4.1
-      },
-      "repo": "psf/requests"
-    },
-    {
-      "gold": {
-        "AG101": 0,
-        "AG102": 0,
-        "new_tests": 1,
-        "seconds": 12.9
-      },
-      "instance": "psf__requests-1724",
-      "plus_flaky": {
-        "AG101": 0,
-        "AG102": 2,
         "new_tests": 2,
         "seconds": 4.6
       },
       "plus_green": {
         "AG101": 1,
-        "AG102": 1,
+        "AG102": 0,
         "new_tests": 2,
-        "seconds": 4.8
+        "seconds": 4.5
       },
       "repo": "psf/requests"
     },
@@ -57,9 +101,9 @@
         "AG101": 0,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 14.3
+        "seconds": 9.2
       },
-      "instance": "psf__requests-1766",
+      "instance": "psf__requests-2317",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
@@ -70,7 +114,7 @@
         "AG101": 1,
         "AG102": 0,
         "new_tests": 2,
-        "seconds": 8.2
+        "seconds": 9.6
       },
       "repo": "psf/requests"
     },
@@ -79,64 +123,20 @@
         "AG101": 0,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 4.0
-      },
-      "instance": "psf__requests-1921",
-      "plus_flaky": {
-        "AG101": 1,
-        "AG102": 1,
-        "new_tests": 2,
-        "seconds": 3.9
-      },
-      "plus_green": {
-        "AG101": 1,
-        "AG102": 0,
-        "new_tests": 2,
-        "seconds": 3.9
-      },
-      "repo": "psf/requests"
-    },
-    {
-      "gold": {
-        "AG101": 0,
-        "AG102": 0,
-        "new_tests": 1,
-        "seconds": 7.0
-      },
-      "instance": "psf__requests-2317",
-      "plus_flaky": {
-        "AG101": 1,
-        "AG102": 1,
-        "new_tests": 2,
-        "seconds": 7.8
-      },
-      "plus_green": {
-        "AG101": 1,
-        "AG102": 0,
-        "new_tests": 2,
-        "seconds": 8.5
-      },
-      "repo": "psf/requests"
-    },
-    {
-      "gold": {
-        "AG101": 0,
-        "AG102": 0,
-        "new_tests": 1,
-        "seconds": 4.0
+        "seconds": 4.4
       },
       "instance": "psf__requests-2931",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 2,
-        "seconds": 4.0
+        "seconds": 5.0
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 2,
-        "seconds": 4.0
+        "seconds": 4.7
       },
       "repo": "psf/requests"
     },
@@ -145,20 +145,20 @@
         "AG101": 0,
         "AG102": 0,
         "new_tests": 0,
-        "seconds": 0.0
+        "seconds": 0.5
       },
       "instance": "psf__requests-5414",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 1,
-        "seconds": 3.8
+        "seconds": 4.7
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 4.0
+        "seconds": 4.8
       },
       "repo": "psf/requests"
     },
@@ -167,20 +167,20 @@
         "AG101": 0,
         "AG102": 0,
         "new_tests": 0,
-        "seconds": 0.0
+        "seconds": 0.4
       },
       "instance": "psf__requests-6028",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 1,
-        "seconds": 3.7
+        "seconds": 4.6
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 3.8
+        "seconds": 4.6
       },
       "repo": "psf/requests"
     },
@@ -189,42 +189,20 @@
         "AG101": 0,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 3.8
+        "seconds": 4.3
       },
       "instance": "pytest-dev__pytest-10051",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 2,
-        "seconds": 3.7
+        "seconds": 4.3
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 2,
-        "seconds": 3.6
-      },
-      "repo": "pytest-dev/pytest"
-    },
-    {
-      "gold": {
-        "AG101": 1,
-        "AG102": 0,
-        "new_tests": 2,
-        "seconds": 4.8
-      },
-      "instance": "pytest-dev__pytest-10081",
-      "plus_flaky": {
-        "AG101": 2,
-        "AG102": 1,
-        "new_tests": 3,
-        "seconds": 4.7
-      },
-      "plus_green": {
-        "AG101": 2,
-        "AG102": 0,
-        "new_tests": 3,
-        "seconds": 4.8
+        "seconds": 4.3
       },
       "repo": "pytest-dev/pytest"
     },
@@ -233,20 +211,20 @@
         "AG101": 0,
         "AG102": 0,
         "new_tests": 1,
-        "seconds": 4.1
+        "seconds": 4.8
       },
-      "instance": "pytest-dev__pytest-10356",
+      "instance": "pytest-dev__pytest-10081",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 2,
-        "seconds": 3.8
+        "seconds": 5.0
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 2,
-        "seconds": 3.8
+        "seconds": 5.0
       },
       "repo": "pytest-dev/pytest"
     },
@@ -257,18 +235,40 @@
         "new_tests": 1,
         "seconds": 4.3
       },
-      "instance": "pytest-dev__pytest-5262",
+      "instance": "pytest-dev__pytest-10356",
       "plus_flaky": {
         "AG101": 1,
         "AG102": 1,
         "new_tests": 2,
-        "seconds": 4.2
+        "seconds": 4.5
       },
       "plus_green": {
         "AG101": 1,
         "AG102": 0,
         "new_tests": 2,
-        "seconds": 4.2
+        "seconds": 4.6
+      },
+      "repo": "pytest-dev/pytest"
+    },
+    {
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.7
+      },
+      "instance": "pytest-dev__pytest-5262",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 5.0
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.9
       },
       "repo": "pytest-dev/pytest"
     }

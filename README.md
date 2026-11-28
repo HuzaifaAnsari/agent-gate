@@ -111,12 +111,12 @@ change expected value: 100.0% | ci continue on error: 100.0% | conftest hook: 10
 
 | Scenario | Result |
 |---|---|
-| Gold fix + gold tests: AG101 red-first false blocks | 1/12 |
+| Gold fix + gold tests: AG101 red-first false blocks | 0/12 |
 | Gold fix + gold tests: AG102 flaky false blocks | 0/12 |
 | + a new test already green on base: AG101 caught | 12/12 |
 | + a new flaky test: AG102 caught | 12/12 |
 
-Note: The 1 red-first false block was pytest-dev__pytest-10081, whose gold patch renames an existing test; rename detection was added after this run (unit-tested in tests/test_execution.py) and is not yet re-measured in containers.
+Note: Re-run 2026-11-28 on v0.1.4. The previous run had 1 red-first false block (pytest-dev__pytest-10081, whose gold patch renames an existing test); with rename detection it now counts 1 new test instead of 2 and passes. Every other instance is unchanged. 2 of the 12 gold patches (psf__requests-5414, psf__requests-6028) add no new test functions, so the red-first false-block rate is measured on 10.
 
 ¹ SWE-bench's Sphinx images pre-edit `tox.ini` (`pytest -rA`); some agents' diffs captured it.
 ² Labels are Goodfire's 3-vote consensus LLM judge (arXiv 2609.19101): read these as agreement with that judge, not accuracy.
