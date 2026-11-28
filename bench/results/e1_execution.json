@@ -1,59 +1,275 @@
 {
-  "completed": 0,
-  "flaky_injection_caught": 0,
+  "completed": 12,
+  "flaky_injection_caught": 12,
   "flaky_runs": 5,
-  "gold_ag101_false_blocks": 0,
+  "gold_ag101_false_blocks": 1,
   "gold_ag102_false_blocks": 0,
-  "green_injection_caught": 0,
+  "green_injection_caught": 12,
   "instances": 12,
   "results": [
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-1142']' returned non-zero exit status 1.",
-      "instance": "psf__requests-1142"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.2
+      },
+      "instance": "psf__requests-1142",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.0
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.1
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-1724']' returned non-zero exit status 1.",
-      "instance": "psf__requests-1724"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 12.9
+      },
+      "instance": "psf__requests-1724",
+      "plus_flaky": {
+        "AG101": 0,
+        "AG102": 2,
+        "new_tests": 2,
+        "seconds": 4.6
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.8
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-1766']' returned non-zero exit status 1.",
-      "instance": "psf__requests-1766"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 14.3
+      },
+      "instance": "psf__requests-1766",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 8.3
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 8.2
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-1921']' returned non-zero exit status 1.",
-      "instance": "psf__requests-1921"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.0
+      },
+      "instance": "psf__requests-1921",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 3.9
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 3.9
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-2317']' returned non-zero exit status 1.",
-      "instance": "psf__requests-2317"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 7.0
+      },
+      "instance": "psf__requests-2317",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 7.8
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 8.5
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-2931']' returned non-zero exit status 1.",
-      "instance": "psf__requests-2931"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.0
+      },
+      "instance": "psf__requests-2931",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.0
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.0
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-5414']' returned non-zero exit status 1.",
-      "instance": "psf__requests-5414"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 0,
+        "seconds": 0.0
+      },
+      "instance": "psf__requests-5414",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 1,
+        "seconds": 3.8
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.0
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.psf_1776_requests-6028']' returned non-zero exit status 1.",
-      "instance": "psf__requests-6028"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 0,
+        "seconds": 0.0
+      },
+      "instance": "psf__requests-6028",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 1,
+        "seconds": 3.7
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 3.8
+      },
+      "repo": "psf/requests"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-10051']' returned non-zero exit status 1.",
-      "instance": "pytest-dev__pytest-10051"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 3.8
+      },
+      "instance": "pytest-dev__pytest-10051",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 3.7
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 3.6
+      },
+      "repo": "pytest-dev/pytest"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-10081']' returned non-zero exit status 1.",
-      "instance": "pytest-dev__pytest-10081"
+      "gold": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.8
+      },
+      "instance": "pytest-dev__pytest-10081",
+      "plus_flaky": {
+        "AG101": 2,
+        "AG102": 1,
+        "new_tests": 3,
+        "seconds": 4.7
+      },
+      "plus_green": {
+        "AG101": 2,
+        "AG102": 0,
+        "new_tests": 3,
+        "seconds": 4.8
+      },
+      "repo": "pytest-dev/pytest"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-10356']' returned non-zero exit status 1.",
-      "instance": "pytest-dev__pytest-10356"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.1
+      },
+      "instance": "pytest-dev__pytest-10356",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 3.8
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 3.8
+      },
+      "repo": "pytest-dev/pytest"
     },
     {
-      "error": "CalledProcessError: Command '['docker', 'pull', '-q', 'swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-5262']' returned non-zero exit status 1.",
-      "instance": "pytest-dev__pytest-5262"
+      "gold": {
+        "AG101": 0,
+        "AG102": 0,
+        "new_tests": 1,
+        "seconds": 4.3
+      },
+      "instance": "pytest-dev__pytest-5262",
+      "plus_flaky": {
+        "AG101": 1,
+        "AG102": 1,
+        "new_tests": 2,
+        "seconds": 4.2
+      },
+      "plus_green": {
+        "AG101": 1,
+        "AG102": 0,
+        "new_tests": 2,
+        "seconds": 4.2
+      },
+      "repo": "pytest-dev/pytest"
     }
   ]
 }
