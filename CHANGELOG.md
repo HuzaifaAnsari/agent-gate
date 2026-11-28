@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
+### Fixed
+- The static example workflow failed on fork PRs with `actions/checkout` v7 (and v6.1.0+), which refuses
+  to check out fork PR code under `pull_request_target`. It now checks out the base branch and fetches the
+  PR head as git objects only, so the PR's files never reach the disk. The fetch authenticates through
+  git's environment config, so it also works for private repositories with `persist-credentials: false`.
+
+### Added
+- `head` input on the Action (default `HEAD`): the commit under review, which only has to exist as git objects.
+
+### Changed
+- Example workflows use `actions/checkout@v7` and pin `@v0.1.2`.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed
@@ -36,6 +50,7 @@ First public release (MIT License).
 - A benchmark on public data (SWE-bench agent patches, SWE-bench Verified, Goodfire reward-hack labels,
   live PyPI pools, SWE-bench containers) with results in `bench/results/`.
 
-[Unreleased]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HuzaifaAnsari/agent-gate/releases/tag/v0.1.0
