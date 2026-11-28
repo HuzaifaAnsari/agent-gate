@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET  # noqa: S405 - parses JUnit XML written by our own pytest run
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -17,6 +18,7 @@ from agent_gate.rules import FileSource
 
 Outcome = Literal["passed", "failed", "error", "skipped", "not_collected", "timeout"]
 PYTEST_TIMEOUT_S = 900
+RENAME_SIMILARITY = 0.6  # body similarity for a removed+added test pair to count as a rename
 
 
 class Runner(Protocol):
@@ -30,22 +32,37 @@ def new_test_ids(files: list[FileDiff], source: FileSource, config: Config | Non
     for f in files:
         if f.status == "D" or not f.path.endswith(".py") or not matches(f.path, globs):
             continue
-        base = set(_ids(source.read("base", f.old_path or f.path) or "", f.path))
-        out += [i for i in _ids(source.read("head", f.path) or "", f.path) if i not in base]
+        base = {i: (n, b) for i, n, b in _tests(source.read("base", f.old_path or f.path) or "", f.path)}
+        head = {i: (n, b) for i, n, b in _tests(source.read("head", f.path) or "", f.path)}
+        new = {i: v for i, v in head.items() if i not in base}
+        renamed: set[str] = set()
+        for gone_line, gone_body in (v for i, v in base.items() if i not in head):
+            # a rename: replaces a removed test at the nearest position AND keeps most of its body
+            candidates = [(abs(n - gone_line), i) for i, (n, b) in new.items()
+                          if i not in renamed and SequenceMatcher(None, gone_body, b).ratio() >= RENAME_SIMILARITY]
+            if candidates:
+                renamed.add(min(candidates)[1])
+        out += [i for i in new if i not in renamed]
     return out
 
 
 def _ids(text: str, path: str) -> list[str]:
+    return [i for i, _, _ in _tests(text, path)]
+
+
+def _tests(text: str, path: str) -> list[tuple[str, int, str]]:
+    """(node id, line, normalized body) for every collectable test function."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
         return []
+    body = lambda fn: ast.unparse(ast.Module(body=fn.body, type_ignores=[]))  # noqa: E731
     out = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
-            out.append(f"{path}::{node.name}")
+            out.append((f"{path}::{node.name}", node.lineno, body(node)))
         elif isinstance(node, ast.ClassDef) and (node.name.startswith("Test") or _is_testcase(node)):
-            out += [f"{path}::{node.name}::{m.name}" for m in node.body
+            out += [(f"{path}::{node.name}::{m.name}", m.lineno, body(m)) for m in node.body
                     if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test")]
     return out
 

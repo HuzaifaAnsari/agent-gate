@@ -169,3 +169,22 @@ def test_pytest_not_runnable_is_an_error_not_flaky(repo):  # final review I11
 def test_never_green_is_not_called_flaky():
     found = check_flaky(["tests/test_a.py::test_bad"], _FakeRunner("failed"), "head", runs=3)
     assert "never passed on head (0/3 runs)" in found[0].message
+
+
+def test_renamed_test_is_not_new(tmp_path):
+    from helpers import FakeSource
+
+    base = "def test_a():\n    assert 1\n\n\ndef test_old_name():\n    assert 2\n"
+    head = "def test_a():\n    assert 1\n\n\ndef test_old_name_for_functions():\n    assert 2\n\n\ndef test_brand_new():\n    assert 3\n"
+    files = parse("diff --git a/tests/test_x.py b/tests/test_x.py\n--- a/tests/test_x.py\n+++ b/tests/test_x.py\n@@ -1 +1 @@\n-x\n+y\n")
+    ids = new_test_ids(files, FakeSource({"tests/test_x.py": base}, {"tests/test_x.py": head}))
+    assert ids == ["tests/test_x.py::test_brand_new"]
+
+
+def test_replacing_a_test_with_a_different_one_is_not_a_rename():
+    from helpers import FakeSource
+
+    base = "def test_strict():\n    result = compute(3)\n    assert result == 42\n    assert result.unit == 'kg'\n"
+    head = "def test_relaxed():\n    assert True\n"
+    files = parse("diff --git a/tests/test_x.py b/tests/test_x.py\n--- a/tests/test_x.py\n+++ b/tests/test_x.py\n@@ -1 +1 @@\n-x\n+y\n")
+    assert new_test_ids(files, FakeSource({"tests/test_x.py": base}, {"tests/test_x.py": head})) == ["tests/test_x.py::test_relaxed"]
