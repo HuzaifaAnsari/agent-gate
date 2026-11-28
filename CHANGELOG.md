@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   privileged job's log. Report text escapes `\r`, `\n` and the legacy `##[` prefix, and JSON writes `##[` as
   `##[`. This also covers `--format text`, `--format json` and the error messages on stderr, which the
   runner parses too (a malformed diff header used to be quoted raw). Output stays deterministic.
+- The gate no longer prints Python `SyntaxWarning`s about the PR's own code into the job log. AG002's
+  tautology check parses PR-written assertions with `ast`, and an invalid escape such as `"\["` used to
+  print `<unknown>:1: SyntaxWarning: invalid escape sequence` (seen on this release's own PR).
 
 ### Changed
 - AG001 and AG004 share one hint that names both ways forward and their cost: a one-off merge with the admin

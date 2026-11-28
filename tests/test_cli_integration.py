@@ -173,4 +173,4 @@ def test_error_text_cannot_become_a_workflow_command(tmp_path, capsys):
     bad.write_text("diff --git x##[add-mask]BLOCKED y\n", encoding="utf-8")
     assert main(["check", "--diff-file", str(bad), "--no-network"]) == 2
     err = capsys.readouterr().err
-    assert "cannot parse diff header" in err and "##[" not in err and "##\[add-mask]BLOCKED" in err
+    assert "cannot parse diff header" in err and "##[" not in err and r"##\[add-mask]BLOCKED" in err
