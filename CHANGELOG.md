@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 - Design and plan documents moved to `docs/design/`.
 
 ### Fixed
+- AG003 false positive: in prose docs (`.md`, `.rst`, `.txt`, `.adoc`), a doctest directive mentioned mid-sentence no longer
+  blocks; only line-start `.. doctest-skip` directives and `>>>` lines count (found by dogfooding the gate on this repo).
 - README rule table: `pytest.importorskip(`, `self.skipTest(` and `SkipTest` are listed under AG003w (warn),
   matching the code. They were wrongly listed as AG003 (block).
 
