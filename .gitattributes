@@ -1,0 +1,2 @@
+# Store every text file with LF line endings; git converts on checkout per platform settings.
+* text=auto eol=lf
