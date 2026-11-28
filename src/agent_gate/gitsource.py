@@ -21,7 +21,9 @@ class GitSource:
 
     def diff(self) -> str:
         # --text --no-textconv: a PR-supplied .gitattributes (`*.py -diff`) must not turn hunks into "Binary files differ"
-        return self._git("-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "-M",
+        # --ignore-cr-at-eol: a CRLF<->LF flip is not a change (else every old marker reads as added); mid-line CRs still count
+        return self._git("-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text",
+                         "--ignore-cr-at-eol", "-M",
                          self.merge_base, self.head)
 
     def read(self, ref: Ref, path: str) -> str | None:

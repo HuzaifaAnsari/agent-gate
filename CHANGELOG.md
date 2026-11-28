@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-28
+
+### Fixed
+- A line-ending flip (CRLF to LF or back) no longer reads as a change. Before, every existing skip marker or
+  suppression in a flipped file was reported as "added": normalizing this repo's line endings produced
+  3 blocks and 17 warnings, and now produces only the expected AG001 on `.gitattributes`. The diff runs with
+  `--ignore-cr-at-eol`; a carriage return in the middle of a line still counts.
+
+### Changed
+- The Action runs `actions/setup-python@v7` (Node 24); the Node 20 deprecation warning is gone.
+- Example workflows pin `@v0.1.3`.
+
 ## [0.1.2] - 2026-11-28
 
 ### Fixed
@@ -50,7 +62,8 @@ First public release (MIT License).
 - A benchmark on public data (SWE-bench agent patches, SWE-bench Verified, Goodfire reward-hack labels,
   live PyPI pools, SWE-bench containers) with results in `bench/results/`.
 
-[Unreleased]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HuzaifaAnsari/agent-gate/releases/tag/v0.1.0
