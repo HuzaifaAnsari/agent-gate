@@ -3,7 +3,9 @@
 #
 # Why it can be trusted: this workflow triggers ONLY on pull_request_target, so GitHub runs this file from the
 # BASE branch. A PR cannot edit the gate that judges it, and no pull_request run of this file can create a
-# same-named check. The job only reads the diff with git; it never installs or runs code from the PR.
+# same-named check. The PR's files are never checked out: its head commit is fetched as git objects only and
+# read with `git diff`/`git show`, so no PR code is installed or run. This also satisfies actions/checkout v7,
+# which refuses to check out fork PR code under pull_request_target.
 name: agent-gate-static
 
 on:
@@ -17,10 +19,21 @@ jobs:
   agent-gate-static:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7   # the base branch (the default ref for pull_request_target)
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Fetch the PR head as git objects (not checked out)
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TOKEN: ${{ github.token }}
+        # The token goes to this one command through git's env config: never in argv, .git/config or the log.
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git fetch --no-tags origin "$HEAD_SHA"
       # Pin to a full commit SHA in production; a tag is shown for readability.
-      - uses: HuzaifaAnsari/agent-gate@v0.1.1
+      - uses: HuzaifaAnsari/agent-gate@v0.1.2
+        with:
+          head: ${{ github.event.pull_request.head.sha }}

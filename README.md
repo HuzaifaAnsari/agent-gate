@@ -66,7 +66,7 @@ AG005 = "off"
 
 A gate the PR can edit is not a gate. The example workflow:
 
-- runs the static gate in its own **`pull_request_target`-only** workflow, so GitHub uses the workflow and config from the **base branch**, and no PR-controlled run can create a check with the same name. It only reads the diff with git (`--text --no-textconv`, so a PR's `.gitattributes` cannot hide hunks) and never executes PR code;
+- runs the static gate in its own **`pull_request_target`-only** workflow, so GitHub uses the workflow and config from the **base branch**, and no PR-controlled run can create a check with the same name. It never checks out the PR: the head commit is fetched as git objects and read with git (`--text --no-textconv`, so a PR's `.gitattributes` cannot hide hunks), so no PR code is installed or run;
 - runs the execution checks, which do run the PR's tests, in a separate `pull_request` workflow with read-only permissions and no secrets. Because PR code runs on that runner first, its verdict is advisory, only as tamper-proof as the ruleset that requires it;
 - keeps the registry cache outside the checkout, so a PR cannot commit a poisoned cache that makes a fake package look real.
 

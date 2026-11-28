@@ -41,6 +41,15 @@ def test_deleted_test_and_conftest_block(repo, capsys):
     assert code == 1 and {f["rule"] for f in out["findings"]} == {"AG002", "AG004"}
 
 
+def test_head_sha_works_with_worktree_left_at_base(repo, capsys):
+    # The static workflow never checks out the PR: the head exists only as fetched git objects.
+    head = repo.commit("cheat", {"tests/test_calc.py": None})
+    repo.git("checkout", "-q", "main")
+    assert (repo.root / "tests" / "test_calc.py").exists()  # the deleted test is still on disk: tree is at base
+    code, out = run(repo, capsys, "--head", head)
+    assert code == 1 and {f["rule"] for f in out["findings"]} == {"AG002"}
+
+
 def test_config_read_from_base_not_head(repo, capsys):
     repo.commit("loosen", {
         ".agent-gate.toml": '[agent-gate]\nallow_paths = [".github/**", ".agent-gate.toml"]\n',

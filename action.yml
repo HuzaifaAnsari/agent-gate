@@ -9,6 +9,9 @@ inputs:
   base:
     description: Base commit or ref to diff against.
     default: ${{ github.event.pull_request.base.sha }}
+  head:
+    description: Commit under review. It only has to exist as git objects; the PR does not need to be checked out.
+    default: HEAD
   execution:
     description: '"true" runs red-first and flaky checks. This EXECUTES PR code: only use it in an unprivileged pull_request job.'
     default: "false"
@@ -44,12 +47,13 @@ runs:
       shell: bash
       env:
         BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
         FORMAT: ${{ inputs.format }}
         AUTHOR: ${{ inputs.author }}
         EXECUTION: ${{ inputs.execution }}
         NETWORK: ${{ inputs.network }}
       run: |
-        args=(check --base "$BASE" --format "$FORMAT" --cache "$RUNNER_TEMP/agent-gate-cache/registry.json")
+        args=(check --base "$BASE" --head "$HEAD" --format "$FORMAT" --cache "$RUNNER_TEMP/agent-gate-cache/registry.json")
         [ -n "$AUTHOR" ] && args+=(--author "$AUTHOR")
         [ "$EXECUTION" = "true" ] && args+=(--execution)
         [ "$NETWORK" = "false" ] && args+=(--no-network)
