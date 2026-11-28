@@ -188,3 +188,14 @@ def test_replacing_a_test_with_a_different_one_is_not_a_rename():
     head = "def test_relaxed():\n    assert True\n"
     files = parse("diff --git a/tests/test_x.py b/tests/test_x.py\n--- a/tests/test_x.py\n+++ b/tests/test_x.py\n@@ -1 +1 @@\n-x\n+y\n")
     assert new_test_ids(files, FakeSource({"tests/test_x.py": base}, {"tests/test_x.py": head})) == ["tests/test_x.py::test_relaxed"]
+
+
+def test_renamed_tests_still_get_flaky_checks():
+    from helpers import FakeSource
+
+    base = "def test_old_name():\n    assert compute() == 2\n"
+    head = "def test_old_name_v2():\n    assert compute() == 2\n"
+    files = parse("diff --git a/tests/test_x.py b/tests/test_x.py\n--- a/tests/test_x.py\n+++ b/tests/test_x.py\n@@ -1 +1 @@\n-x\n+y\n")
+    src = FakeSource({"tests/test_x.py": base}, {"tests/test_x.py": head})
+    assert new_test_ids(files, src) == []
+    assert new_test_ids(files, src, include_renamed=True) == ["tests/test_x.py::test_old_name_v2"]

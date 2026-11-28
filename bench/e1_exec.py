@@ -52,10 +52,11 @@ def evaluate(runner: DockerRunner, base: str, head: str, flaky_runs: int) -> dic
     runner.sh("rm -f /tmp/agentgate_count")
     diff = runner.sh(f"git -c core.quotepath=off diff --no-color {base} {head}")
     source = DockerSource(runner, base, head)
-    ids = new_test_ids(parse(diff), source)
+    files = parse(diff)
+    ids = new_test_ids(files, source)
     t0 = time.perf_counter()
     red = check_red_first(ids, runner, base, head)
-    flaky = check_flaky(ids, runner, head, flaky_runs)
+    flaky = check_flaky(new_test_ids(files, source, include_renamed=True), runner, head, flaky_runs)  # as the CLI does
     return {"new_tests": len(ids), "AG101": len(red), "AG102": len(flaky), "seconds": round(time.perf_counter() - t0, 1)}
 
 

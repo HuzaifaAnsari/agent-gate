@@ -25,8 +25,10 @@ class Runner(Protocol):
     def run(self, code_ref: str, tests_ref: str, test_files: list[str], node_ids: list[str]) -> dict[str, Outcome]: ...
 
 
-def new_test_ids(files: list[FileDiff], source: FileSource, config: Config | None = None) -> list[str]:
-    """pytest node ids for test functions that exist at head but not at base."""
+def new_test_ids(files: list[FileDiff], source: FileSource, config: Config | None = None,
+                 include_renamed: bool = False) -> list[str]:
+    """pytest node ids for test functions that exist at head but not at base. Renames are excluded from
+    red-first (they are not new) but `include_renamed=True` keeps them for the flaky reruns."""
     globs = (config or Config()).test_globs
     out: list[str] = []
     for f in files:
@@ -42,7 +44,7 @@ def new_test_ids(files: list[FileDiff], source: FileSource, config: Config | Non
                           if i not in renamed and SequenceMatcher(None, gone_body, b).ratio() >= RENAME_SIMILARITY]
             if candidates:
                 renamed.add(min(candidates)[1])
-        out += [i for i in new if i not in renamed]
+        out += [i for i in new if include_renamed or i not in renamed]
     return out
 
 
@@ -179,9 +181,11 @@ def check_flaky(ids: list[str], runner: Runner, head: str, runs: int) -> list[Fi
 
 def run_execution_checks(source, config: Config) -> list[Finding]:
     """Entry point for the CLI: `source` is a GitSource."""
-    ids = new_test_ids(parse(source.diff()), source, config)
+    files = parse(source.diff())
     runner = LocalRunner(source.repo)
-    return check_red_first(ids, runner, source.merge_base, source.head) + check_flaky(ids, runner, source.head, config.flaky_runs)
+    red = check_red_first(new_test_ids(files, source, config), runner, source.merge_base, source.head)
+    flaky_ids = new_test_ids(files, source, config, include_renamed=True)
+    return red + check_flaky(flaky_ids, runner, source.head, config.flaky_runs)
 
 
 def _files(ids: list[str]) -> list[str]:
