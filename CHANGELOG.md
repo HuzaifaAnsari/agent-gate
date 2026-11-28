@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Benchmark: E1 (12 SWE-bench containers) re-measured on v0.1.4. Red-first false blocks on honest gold PRs went
+  from 1/12 to 0/12: the one block was `pytest-dev__pytest-10081`, a renamed test, which rename detection now
+  handles. Planted cheats are still caught 12/12 (red-first) and 12/12 (flaky). Two of the 12 gold patches add
+  no new test functions, so the false-block rate rests on 10.
+- `bench/make_table.py` writes the README with LF line endings on every platform.
+
 ## [0.1.4] - 2026-11-28
 
 ### Fixed
