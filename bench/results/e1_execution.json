@@ -6,6 +6,7 @@
   "gold_ag102_false_blocks": 0,
   "green_injection_caught": 12,
   "instances": 12,
+  "note": "The 1 red-first false block was pytest-dev__pytest-10081, whose gold patch renames an existing test; rename detection was added after this run (unit-tested in tests/test_execution.py) and is not yet re-measured in containers.",
   "results": [
     {
       "gold": {

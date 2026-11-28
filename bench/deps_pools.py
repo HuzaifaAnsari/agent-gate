@@ -51,7 +51,7 @@ def main() -> None:
     top = [row["project"] for row in json.loads(fetch(TOP))["rows"][:200]]
     respelled = [_respell(n, i) for i, n in enumerate(top)]
     items = re.findall(r"<item>(.*?)</item>", fetch(NEWEST).decode("utf-8"), flags=re.S)  # skip the channel <title>
-    newest = list(dict.fromkeys(m.group(1) for i in items if (m := re.search(r"<title>([A-Za-z0-9][\w.\-]*)", i))))
+    newest = list(dict.fromkeys(m.group(1) for i in items if (m := re.search(r"<title>([A-Za-z0-9][\w.\-]*)", i))))
     write_jsonl("d1-pools", [{"pool": "invented", "names": invented}, {"pool": "top-respelled", "names": respelled},
                              {"pool": "newest", "names": newest}])
     result = {

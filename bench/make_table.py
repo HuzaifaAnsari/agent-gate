@@ -90,7 +90,8 @@ def _exec(results: Path) -> list[str]:
             f"| Gold fix + gold tests: AG101 red-first false blocks | {d['gold_ag101_false_blocks']}/{n} |",
             f"| Gold fix + gold tests: AG102 flaky false blocks | {d['gold_ag102_false_blocks']}/{n} |",
             f"| + a new test already green on base: AG101 caught | {d['green_injection_caught']}/{n} |",
-            f"| + a new flaky test: AG102 caught | {d['flaky_injection_caught']}/{n} |", ""]
+            f"| + a new flaky test: AG102 caught | {d['flaky_injection_caught']}/{n} |", "",
+            *([f"Note: {d['note']}", ""] if d.get("note") else [])]
 
 
 def render_results(results: Path) -> str:

@@ -13,10 +13,10 @@
   },
   "C_newest_pypi": {
     "AG006_block": 0,
-    "AG007_warn": 0,
-    "n": 0,
+    "AG007_warn": 40,
+    "n": 40,
     "pass": 0
   },
   "min_package_age_days": 14,
-  "run_at": "2026-11-27"
+  "run_at": "2026-11-28"
 }

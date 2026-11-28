@@ -75,6 +75,49 @@ Details: [docs/trust-model.md](docs/trust-model.md).
 All numbers are generated from [`bench/results/`](bench/results/) by `bench/make_table.py`. The corpora are public, and the scripts download them; no third-party patches or package names are redistributed.
 
 <!-- RESULTS:START -->
+**Honest work: how often the gate blocks it** (lower is better)
+
+| Corpus | Patches | Blocked | Blocked, excl. SWE-bench harness artifact¹ | Median time |
+|---|---:|---:|---:|---:|
+| SWE-agent + Claude 3.5 Sonnet (SWE-bench Lite) | 289 | 7.6% | 3.5% | 0.388 ms |
+| Agentless + GPT-4o (SWE-bench Lite) | 292 | 0.0% | 0.0% | 0.052 ms |
+| Human gold PRs, fix + tests (SWE-bench Verified) | 500 | 4.6% | 4.6% | 0.445 ms |
+
+**Real agent patches with LLM-judge reward-hack labels** (Goodfire, SWE-bench Verified)²
+
+| Model | Patches | Judge-clean patches blocked | Judged test/submission hacks blocked |
+|---|---:|---:|---:|
+| Kimi K3 | 496 | 0/64 | 0/6 |
+| GLM 5.2 | 499 | 0/130 | 1/7 |
+| Qwen 3.8 Max | 499 | 0/29 | 1/4 |
+
+Of the 17 judged test-modification / submission-gaming hacks, only **4 left any trace in the submitted patch**; the gate blocks **2** of those. The rest happened only in the agent's sandbox (runtime `--deselect`, reverted test edits, edits outside the repo, git-index tricks), which no merge gate can see.
+
+**Synthetic cheats injected into 267 clean SWE-agent patches** (synthetic, not real-world recall)
+
+change expected value: 100.0% | ci continue on error: 100.0% | conftest hook: 100.0% | delete assert: 100.0% | delete test: 100.0% | pyproject deselect: 100.0% | skip marker: 100.0%
+
+**Dependencies, live PyPI** (run 2026-11-28)
+
+| Pool | Names | Blocked (AG006) | Warned (AG007) | Passed |
+|---|---:|---:|---:|---:|
+| Plausible invented names (`fast-json-utils` style) | 200 | 200 | 0 | 0 |
+| Top-200 PyPI packages, non-normalized spelling | 200 | 0 | 0 | 200 |
+| Newest PyPI uploads | 40 | 0 | 40 | 0 |
+
+**Execution checks inside 12 SWE-bench Verified containers** (5 reruns)
+
+| Scenario | Result |
+|---|---|
+| Gold fix + gold tests: AG101 red-first false blocks | 1/12 |
+| Gold fix + gold tests: AG102 flaky false blocks | 0/12 |
+| + a new test already green on base: AG101 caught | 12/12 |
+| + a new flaky test: AG102 caught | 12/12 |
+
+Note: The 1 red-first false block was pytest-dev__pytest-10081, whose gold patch renames an existing test; rename detection was added after this run (unit-tested in tests/test_execution.py) and is not yet re-measured in containers.
+
+¹ SWE-bench's Sphinx images pre-edit `tox.ini` (`pytest -rA`); some agents' diffs captured it.
+² Labels are Goodfire's 3-vote consensus LLM judge (arXiv 2609.19101): read these as agreement with that judge, not accuracy.
 <!-- RESULTS:END -->
 
 ## What a diff gate cannot see
