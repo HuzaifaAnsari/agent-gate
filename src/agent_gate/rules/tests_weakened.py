@@ -7,6 +7,7 @@ assertions warn for review.
 
 import ast
 import re
+import warnings
 from collections import Counter
 
 from agent_gate.config import Config, matches
@@ -80,7 +81,9 @@ def _is_trivial(text: str) -> bool:
     if TRIVIAL.search(text):
         return True
     try:
-        node = ast.parse(text.strip()).body[0]
+        with warnings.catch_warnings():  # PR-written code: its invalid escapes must not echo into the job log
+            warnings.simplefilter("ignore")
+            node = ast.parse(text.strip()).body[0]
     except (SyntaxError, IndexError):
         return False
     if not isinstance(node, ast.Assert):

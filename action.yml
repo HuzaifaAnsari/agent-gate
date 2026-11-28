@@ -19,7 +19,7 @@ inputs:
     description: Shell command that installs the project's test dependencies (execution mode only).
     default: ""
   format:
-    description: text, json or github (workflow annotations).
+    description: text, json or github (workflow annotations, then the readable report with the verdict).
     default: github
   author:
     description: PR author login, matched against only_authors in the base-branch config.

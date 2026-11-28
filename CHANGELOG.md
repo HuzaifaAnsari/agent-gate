@@ -6,9 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-28
+
+### Fixed
+- A blocked run's log now says what blocked. GitHub's job log shows an `::error` annotation as a bare
+  `Error: <message>`, without the file, the rule or a verdict, and caps annotations at 10 per type per step.
+  `--format github` now prints the annotations followed by the readable report
+  (`BLOCK AG001  .gitattributes:1  ...`, the fix hint, and `agent-gate: N block, M warn -> BLOCKED`).
+- Security: PR-controlled text (file paths can hold newlines) can no longer become a workflow command in the
+  privileged job's log. Report text escapes `\r`, `\n` and the legacy `##[` prefix, and JSON writes `##[` as
+  `##[`. This also covers `--format text`, `--format json` and the error messages on stderr, which the
+  runner parses too (a malformed diff header used to be quoted raw). Output stays deterministic.
+- The gate no longer prints Python `SyntaxWarning`s about the PR's own code into the job log. AG002's
+  tautology check parses PR-written assertions with `ast`, and an invalid escape such as `"\["` used to
+  print `<unknown>:1: SyntaxWarning: invalid escape sequence` (seen on this release's own PR).
+
 ### Changed
+- AG001 and AG004 share one hint that names both ways forward and their cost: a one-off merge with the admin
+  bypass, or a permanent `allow_paths` exemption from every rule.
 - All text files are stored with LF line endings (`.gitattributes`: `* text=auto eol=lf`). The repo had mixed
   CRLF and LF files, so editors on different platforms produced whole-file whitespace diffs.
+- Example workflows pin `@v0.1.4`.
 
 ## [0.1.3] - 2026-11-28
 
@@ -66,7 +84,8 @@ First public release (MIT License).
 - A benchmark on public data (SWE-bench agent patches, SWE-bench Verified, Goodfire reward-hack labels,
   live PyPI pools, SWE-bench containers) with results in `bench/results/`.
 
-[Unreleased]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/HuzaifaAnsari/agent-gate/compare/v0.1.0...v0.1.1

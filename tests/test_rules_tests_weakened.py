@@ -125,3 +125,11 @@ def test_allow_paths_needs_both_sides_of_a_rename():
     cfg = load_config('[agent-gate]\nallow_paths = ["scratch/**"]')
     text = "diff --git a/tests/test_core.py b/scratch/notes.txt\nsimilarity index 100%\nrename from tests/test_core.py\nrename to scratch/notes.txt\n"
     assert [f.rule for f in analyze(text, cfg)] == ["AG002"]
+
+
+def test_parsing_pr_assert_text_prints_no_python_warnings(recwarn):
+    # The gate parses PR-written assertions with ast; their invalid escapes must not echo into the job log.
+    from agent_gate.rules.tests_weakened import _is_trivial
+
+    assert _is_trivial('assert "\[" == x') is False
+    assert [str(w.message) for w in recwarn.list] == []
