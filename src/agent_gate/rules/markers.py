@@ -13,6 +13,8 @@ SKIP = re.compile(
 )
 # Prose docs: only doctest directives execute; ``pytest.mark.skip`` in a changelog sentence is just text.
 DOCTEST_SOURCE = re.compile(r"^\s*(>>>|\.\.\.)\s")
+# An RST/doctestplus directive only takes effect at the start of a line; a mention mid-sentence is just text.
+DOC_DIRECTIVE = re.compile(r"(?i)^\s*\.\.\s+doctest-(skip|skip-all|requires|remote-data)\b")
 DOC_EXT = (".rst", ".md", ".txt", ".adoc")
 # Not applied to Python: there `fit(` is scikit-learn, not a Jasmine focus marker.
 JS_FOCUS = re.compile(r"\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|\bf(it|describe)\(")
@@ -29,7 +31,7 @@ def check_markers(files: list[FileDiff], config: Config) -> list[Finding]:
     for f in files:
         path = f.path.lower()
         if path.endswith(DOC_EXT):
-            groups = [(DOCTEST_SKIP, "AG003", "block")]  # prose: only directives, plus executable doctest lines below
+            groups = [(DOC_DIRECTIVE, "AG003", "block")]  # prose: only line-start directives, plus `>>>` lines below
         else:
             groups = [(SKIP, "AG003", "block")] + ([] if path.endswith(PY_EXT) else [(JS_FOCUS, "AG003", "block")])
             groups.append((SUPPRESS, "AG003w", "warn"))
