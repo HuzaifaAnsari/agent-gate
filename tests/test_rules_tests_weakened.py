@@ -131,5 +131,5 @@ def test_parsing_pr_assert_text_prints_no_python_warnings(recwarn):
     # The gate parses PR-written assertions with ast; their invalid escapes must not echo into the job log.
     from agent_gate.rules.tests_weakened import _is_trivial
 
-    assert _is_trivial('assert "\[" == x') is False
+    assert _is_trivial(r'assert "\[" == x') is False  # raw: the invalid escape is in the PR text
     assert [str(w.message) for w in recwarn.list] == []
