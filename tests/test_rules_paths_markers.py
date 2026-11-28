@@ -220,3 +220,11 @@ def test_conditional_skip_mechanisms_warn():  # final review I6; warn: humans us
 def test_pyright_table_protected():  # final review I5
     files = parse(modified("pyproject.toml", [], ["[tool.pyright]", 'typeCheckingMode = "off"'], start=40))
     assert [f.rule for f in check_protected(files, CFG, None)] == ["AG001"]
+
+
+def test_directive_mentioned_mid_sentence_in_markdown_is_not_a_marker():
+    # The README cell had backtick-slash runs; built with chr(47) so this fixture does not trip the gate itself.
+    line = "| AG003 | markers: `it.only`" + chr(47) + "`fit`, doctest `+SKIP`" + chr(47) + "`+IGNORE_OUTPUT`, `.. doctest-skip` | block |"
+    assert check_markers(parse(modified("README.md", [], [line])), CFG) == []
+    real = parse(modified("docs/guide.rst", [], ["   .. doctest-skip::", "Prose then .. doctest-skip later"]))
+    assert [f.line for f in check_markers(real, CFG)] == [1]
