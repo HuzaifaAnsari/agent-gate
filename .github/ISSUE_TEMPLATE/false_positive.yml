@@ -27,4 +27,4 @@ body:
     id: version
     attributes:
       label: agent-gate version
-      placeholder: v0.1.3
+      placeholder: v0.1.4

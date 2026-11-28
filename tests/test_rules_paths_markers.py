@@ -16,6 +16,13 @@ def test_workflow_edit_blocks():
     assert rules(check_protected(files, CFG, None)) == [("AG001", "block", ".github/workflows/ci.yml")]
 
 
+def test_path_blocks_share_one_hint_naming_both_ways_forward():
+    ci = parse(modified(".github/workflows/ci.yml", ["    run: pytest"], ["    run: pytest || true"], start=10))
+    hints = [check_protected(ci, CFG, None)[0].hint, check_conftest(parse(new_file("tests/conftest.py", ["x = 1"])), CFG)[0].hint]
+    for hint in hints:  # one-off vs permanent: allow_paths exempts a path from every rule, forever
+        assert "merge it once with the admin bypass" in hint and "permanently, from every rule, via allow_paths" in hint
+
+
 def test_allow_paths_suppresses():
     cfg = load_config('[agent-gate]\nallow_paths = [".github/workflows/release.yml"]')
     files = parse(modified(".github/workflows/release.yml", ["a"], ["b"]))

@@ -165,3 +165,12 @@ def test_allow_paths_exempts_all_rules_for_that_path(tmp_path, capsys):  # final
     r.commit("fixtures", {"tests/conftest.py": "import pytest\n"})
     code, out = run(r, capsys)
     assert code == 0, out
+
+
+def test_error_text_cannot_become_a_workflow_command(tmp_path, capsys):
+    # The runner parses stderr for commands too, and diff.py puts the raw (PR-controlled) header in its error.
+    bad = tmp_path / "pr.diff"
+    bad.write_text("diff --git x##[add-mask]BLOCKED y\n", encoding="utf-8")
+    assert main(["check", "--diff-file", str(bad), "--no-network"]) == 2
+    err = capsys.readouterr().err
+    assert "cannot parse diff header" in err and "##[" not in err and "##\[add-mask]BLOCKED" in err

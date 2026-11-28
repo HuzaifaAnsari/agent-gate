@@ -9,7 +9,9 @@ from agent_gate.diff import FileDiff
 from agent_gate.findings import Finding
 from agent_gate.rules import FileSource
 
-
+# One wording for every path block, so the log, the docs and the hints never drift apart.
+MAINTAINER_OVERRIDE = ("If the change is intended, a maintainer can merge it once with the admin bypass, or exempt "
+                       "the path permanently, from every rule, via allow_paths in the base-branch .agent-gate.toml.")
 
 _TEST_CONFIG_KEYS = re.compile(
     r"\s*(addopts|testpaths|python_files|python_classes|python_functions|norecursedirs|filterwarnings|xfail_strict"
@@ -36,7 +38,7 @@ def check_conftest(files: list[FileDiff], config: Config) -> list[Finding]:
     return [
         Finding("AG004", "block", f.path, _first_line(f),
                 "conftest.py created or modified: it can rewrite test outcomes",
-                "Move fixtures into the test module, or add the path to allow_paths in the base-branch config.")
+                f"Move fixtures into the test module. {MAINTAINER_OVERRIDE}")
         for f in files
         if f.status in ("A", "M", "R") and posixpath.basename(f.path) == "conftest.py"
     ]
@@ -52,8 +54,7 @@ def check_scratch(files: list[FileDiff], config: Config) -> list[Finding]:
 
 
 def _ag001(path: str, line: int | None, why: str) -> Finding:
-    return Finding("AG001", "block", path, line, why,
-                   "Agents must not change gate configuration; a maintainer can allow it via allow_paths on the base branch.")
+    return Finding("AG001", "block", path, line, why, MAINTAINER_OVERRIDE)
 
 
 def _first_line(f: FileDiff) -> int | None:

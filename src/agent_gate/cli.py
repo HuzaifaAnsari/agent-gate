@@ -12,18 +12,19 @@ from agent_gate.analyze import analyze
 from agent_gate.config import load_config
 from agent_gate.gitsource import GitError, GitSource
 from agent_gate.registry import Registry
-from agent_gate.report import render
+from agent_gate.report import one_line, render
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return _check(args)
+    # Error text can quote PR-controlled paths, and the runner parses stderr for workflow commands too.
     except (GitError, ValueError, OSError, subprocess.SubprocessError, RuntimeError) as e:
-        print(f"agent-gate error: {e}", file=sys.stderr)
+        print(f"agent-gate error: {one_line(str(e))}", file=sys.stderr)
         return 2
     except Exception as e:  # noqa: BLE001 - a crash must read as "gate error" (2), never as "blocked" (1)
-        print(f"agent-gate error: unexpected {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"agent-gate error: unexpected {type(e).__name__}: {one_line(str(e))}", file=sys.stderr)
         return 2
 
 

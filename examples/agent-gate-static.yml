@@ -34,6 +34,6 @@ jobs:
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
             git fetch --no-tags origin "$HEAD_SHA"
       # Pin to a full commit SHA in production; a tag is shown for readability.
-      - uses: HuzaifaAnsari/agent-gate@v0.1.3
+      - uses: HuzaifaAnsari/agent-gate@v0.1.4
         with:
           head: ${{ github.event.pull_request.head.sha }}
