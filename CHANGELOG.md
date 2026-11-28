@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- All text files are stored with LF line endings (`.gitattributes`: `* text=auto eol=lf`). The repo had mixed
+  CRLF and LF files, so editors on different platforms produced whole-file whitespace diffs.
+
 ## [0.1.3] - 2026-11-28
 
 ### Fixed
