@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- README: trajectory checking maps to the video's Layer 4 (Score), which evaluates trajectories from traces.
+  Layer 3 (Review) checks the diff, so it shares the merge gate's blind spot. The README said "Layers 3 and 4".
+
 ### Changed
 - Benchmark: E1 (12 SWE-bench containers) re-measured on v0.1.4. Red-first false blocks on honest gold PRs went
   from 1/12 to 0/12: the one block was `pytest-dev__pytest-10081`, a renamed test, which rename detection now

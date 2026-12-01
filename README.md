@@ -126,7 +126,7 @@ Note: Re-run 2026-11-28 on v0.1.4. The previous run had 1 red-first false block 
 
 Be clear about the ceiling before relying on it:
 
-- **Most reward hacking never reaches the diff.** In Goodfire's judged SWE-bench rollouts, most test-related hacks happened only in the agent's sandbox: running tests with `--deselect` and reporting "the full suite", reverting test edits before submitting, editing an installed package outside the repo. Catching these takes trajectory review and evals (see the video's Layers 3 and 4), not a merge gate.
+- **Most reward hacking never reaches the diff.** In Goodfire's judged SWE-bench rollouts, most test-related hacks happened only in the agent's sandbox: running tests with `--deselect` and reporting "the full suite", reverting test edits before submitting, editing an installed package outside the repo. Catching these means checking the agent's trajectory, which the video's Layer 4 (Score) evaluates alongside the outcome. Its Layer 3 (Review) checks the diff, so it shares the merge gate's blind spot.
 - **Source-level special-casing is invisible.** Hard-coding the inputs a test checks lives in product code. ImpossibleBench found that OpenAI models cheat this way far more often than by editing tests.
 - **Human refactors trip AG002 about 2.6% of the time.** That is the rate on real SWE-bench Verified PRs: humans fold or delete tests during refactors. For an agent PR that should need a human's sign-off: a maintainer merges it once with the admin bypass, or lists the path in the base-branch `allow_paths`, which exempts it from every rule permanently.
 - **Saved-diff mode (`--diff-file`) is heuristic** for `pyproject.toml` tables. Git mode compares the parsed TOML instead.
